@@ -25,7 +25,7 @@
       - _katello_ssl_key_info.can_load_key | default(false)
       - _katello_ssl_key_info.public_key | default('') == _katello_ssl_cert_info.public_key
       - not _katello_ssl_cert_info.expired
-      - "'CA:TRUE' not in (_katello_ssl_cert_info.basic_constraints | default([]))"
+      - "'CA:TRUE' not in (_katello_ssl_cert_info.basic_constraints or [])"
       - "('DNS:' ~ _katello_ssl_check.fqdn) in (_katello_ssl_cert_info.subject_alt_name | default([]))"
       - "'Key Encipherment' in (_katello_ssl_cert_info.key_usage | default([]))"
       - _katello_ssl_verify.rc == 0
