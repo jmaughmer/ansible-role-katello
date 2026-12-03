@@ -9,6 +9,7 @@
   register: _katello_forward_dns
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Look up the server address in reverse
   ansible.builtin.command:
@@ -16,6 +17,7 @@
   register: _katello_reverse_dns
   changed_when: false
   failed_when: false
+  check_mode: false
   when: _katello_forward_dns.rc == 0
 
 - name: Check that localhost resolves
@@ -24,6 +26,7 @@
   register: _katello_localhost_dns
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Reset the list of failed pre-flight checks
   ansible.builtin.set_fact:

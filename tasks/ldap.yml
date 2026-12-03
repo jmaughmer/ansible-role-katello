@@ -13,6 +13,7 @@
   loop: [organizations, locations]
   register: _katello_ldap_taxonomies
   no_log: true
+  check_mode: false
   when: >-
     katello_ldap_auth_sources | selectattr('organizations', 'defined') | selectattr('organizations', 'equalto', 'all') | list | length > 0
     or katello_ldap_auth_sources | selectattr('locations', 'defined') | selectattr('locations', 'equalto', 'all') | list | length > 0
@@ -26,7 +27,7 @@
     _katello_ldap_sources: >-
       {{ _katello_ldap_sources
          + [_katello_ldap_common_defaults
-            | combine(_katello_ldap_type_defaults[item.server_type])
+            | combine(_katello_ldap_type_defaults.get(item.server_type | default(''), {}))
             | combine(item)
             | combine(dict(item.attributes | default({}) | dict2items
                            | map(attribute='key') | map('regex_replace', '^', 'attr_')
@@ -63,6 +64,7 @@
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
   register: _katello_existing_ldaps
   no_log: true
+  check_mode: false
 
 - name: Configure LDAP authentication through the Foreman API
   module_defaults:
@@ -77,8 +79,8 @@
     - name: Create LDAP auth sources
       theforeman.foreman.auth_source_ldap:
         name: "{{ item.name }}"
-        server_type: "{{ item.server_type }}"
-        host: "{{ item.host }}"
+        server_type: "{{ item.server_type | default(omit) }}"
+        host: "{{ item.host | default(omit) }}"
         port: "{{ item.port }}"
         tls: "{{ item.tls }}"
         cacert: "{{ item.cacert | default(omit) }}"
@@ -89,14 +91,14 @@
                  and (item.name not in _katello_existing_ldap_names
                       or item.account_password_update | default(katello_ldap_account_password_update) == 'always'))
              else omit }}
-        base_dn: "{{ item.base_dn }}"
+        base_dn: "{{ item.base_dn | default(omit) }}"
         groups_base: "{{ item.groups_base | default(omit) }}"
         ldap_filter: "{{ item.ldap_filter | default(omit) }}"
         ldap_group_membership: "{{ item.ldap_group_membership | default(omit) }}"
-        attr_login: "{{ item.attr_login }}"
-        attr_firstname: "{{ item.attr_firstname }}"
-        attr_lastname: "{{ item.attr_lastname }}"
-        attr_mail: "{{ item.attr_mail }}"
+        attr_login: "{{ item.attr_login | default(omit) }}"
+        attr_firstname: "{{ item.attr_firstname | default(omit) }}"
+        attr_lastname: "{{ item.attr_lastname | default(omit) }}"
+        attr_mail: "{{ item.attr_mail | default(omit) }}"
         attr_photo: "{{ item.attr_photo | default(omit) }}"
         onthefly_register: "{{ item.onthefly_register }}"
         usergroup_sync: "{{ item.usergroup_sync }}"
@@ -131,7 +133,10 @@
         label: "{{ item.0.name }}: {{ item.1.external_group | default(item.1.usergroup) }} -> {{ item.1.usergroup }}"
 
 - name: Test the LDAP connections
-  when: katello_ldap_test_connection | bool
+  # Needs a live API, so it is skipped in check mode.
+  when:
+    - katello_ldap_test_connection | bool
+    - not ansible_check_mode
   block:
     - name: Look up LDAP auth source IDs
       ansible.builtin.uri:
@@ -141,6 +146,7 @@
         force_basic_auth: true
         validate_certs: "{{ katello_verify_validate_certs | bool }}"
       register: _katello_ldap_list
+      no_log: true
 
     - name: Test each LDAP auth source
       ansible.builtin.uri:
@@ -165,3 +171,4 @@
       loop: "{{ _katello_ldap_sources_public | rejectattr('state', 'equalto', 'absent') }}"
       loop_control:
         label: "{{ item.name }}"
+      no_log: true

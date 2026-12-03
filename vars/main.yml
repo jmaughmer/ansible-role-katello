@@ -74,6 +74,9 @@ _katello_firewall:
 # Records the arguments of the last successful install so reruns are skipped.
 _katello_state_dir: /var/lib/ansible-katello
 _katello_state_file: "{{ _katello_state_dir }}/install.sha256"
+# The certificate checksums of the last install, so the certificate update
+# flags are only passed when the certificates changed.
+_katello_ssl_state_file: "{{ _katello_state_dir }}/ssl.sha256"
 # foremanctl keeps the parameters of its last run here and reuses them.
 _katello_foremanctl_params_file: /var/lib/foremanctl/parameters.yaml
 

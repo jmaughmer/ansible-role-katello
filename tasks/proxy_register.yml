@@ -12,7 +12,10 @@
     state: present
 
 - name: Verify the Katello server can reach the smart proxy
-  when: katello_verify | bool
+  # Needs a live API, so it is skipped in check mode.
+  when:
+    - katello_verify | bool
+    - not ansible_check_mode
   block:
     - name: Look up the smart proxy
       ansible.builtin.uri:

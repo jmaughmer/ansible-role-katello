@@ -14,8 +14,9 @@
 # comes from gathered facts. All Proxmox connection details live in the
 # driver's secrets file on the control machine, not here.
 #
-# The install itself is slow — expect 1 to 2 hours for a full test run
-# (installer converge plus the idempotence converge).
+# The install itself takes time — ~20 minutes on the lab's hardware (clone,
+# prepare, server+proxy converges, idempotence and verify; longer on slower
+# storage).
 #
 # Default VMIDs are the repo's 9311-9312 band, via LAB_VMID_0/1 so the lab's
 # `mlab` runner can claim a free band per run and allow parallel runs of this

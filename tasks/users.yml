@@ -8,6 +8,7 @@
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
   register: _katello_existing_users
   no_log: true
+  check_mode: false
 
 # The Foreman API never returns passwords, so setting one always reports a
 # change. By default a password is only sent when the user is created.

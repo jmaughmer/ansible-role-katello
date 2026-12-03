@@ -113,10 +113,22 @@
         group: root
         mode: "0644"
 
+- name: Check whether the certificate files are in place
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ [_katello_ssl_files.cert, _katello_ssl_files.key, _katello_ssl_files.ca] }}"
+  register: _katello_ssl_present
+  check_mode: false
+
+# In check mode a fresh host has no certificate files yet, so the checks and
+# the checksums are skipped there.
 - name: Check the server certificate
   ansible.builtin.include_tasks: ssl_check.yml
   vars:
     _katello_ssl_check: "{{ _katello_ssl_files | combine({'fqdn': katello_hostname}) }}"
+  when: >-
+    not ansible_check_mode
+    or (_katello_ssl_present.results | rejectattr('stat.exists') | list | length == 0)
 
 - name: Checksum the certificate files
   ansible.builtin.stat:
@@ -127,4 +139,4 @@
 
 - name: Record the certificate checksums for the install fingerprint
   ansible.builtin.set_fact:
-    _katello_ssl_checksums: "{{ _katello_ssl_stat.results | map(attribute='stat.checksum') | list }}"
+    _katello_ssl_checksums: "{{ _katello_ssl_stat.results | map(attribute='stat.checksum', default='') | list }}"

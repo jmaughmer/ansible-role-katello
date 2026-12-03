@@ -295,6 +295,22 @@
         validate_certs: false
       no_log: true
 
+    - name: Find the admin user
+      ansible.builtin.uri:
+        url: "{{ _katello_test_url }}/api/v2/users?search=login%3D%22molecule.admin%22"
+        user: "{{ katello_admin_username }}"
+        password: "{{ katello_admin_password }}"
+        force_basic_auth: true
+        validate_certs: false
+      register: _katello_test_admin_list
+      no_log: true
+
+    - name: Assert the admin user exists with admin rights
+      ansible.builtin.assert:
+        that:
+          - _katello_test_admin_list.json.subtotal == 1
+          - _katello_test_admin_list.json.results[0].admin
+
     - name: Find the operators group
       ansible.builtin.uri:
         url: "{{ _katello_test_url }}/api/v2/usergroups?search=name%3D%22Molecule+Operators%22"

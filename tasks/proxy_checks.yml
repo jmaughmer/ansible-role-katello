@@ -28,16 +28,19 @@
 # role-generated CA, the bundle tool silently mints a fresh CA that the
 # server's certificate is not signed by, and the proxy then fails to verify
 # the server's API TLS during registration, deep inside the installer.
+# Compared only when the server's hostvars actually carry the setting: play
+# vars are not part of hostvars, and proxy_bundle.yml checks the server's
+# certificate files on disk in that case.
 - name: Assert the proxy uses the same SSL mode as its Katello server
   ansible.builtin.assert:
     that:
-      - hostvars[katello_proxy_server]['katello_ssl_mode'] | default('default') == katello_ssl_mode
+      - hostvars[katello_proxy_server]['katello_ssl_mode'] == katello_ssl_mode
     fail_msg: >-
       The smart proxy uses katello_ssl_mode {{ katello_ssl_mode }} but its Katello server
-      {{ katello_proxy_server }} uses
-      {{ hostvars[katello_proxy_server]['katello_ssl_mode'] | default('default') }}. A proxy
-      must configure the same katello_ssl_mode as its server.
+      {{ katello_proxy_server }} uses {{ hostvars[katello_proxy_server]['katello_ssl_mode'] }}. A
+      proxy must configure the same katello_ssl_mode as its server.
     quiet: true
+  when: hostvars[katello_proxy_server]['katello_ssl_mode'] is defined
 
 - name: Check the Katello server's certificate source
   when: katello_install_method == 'foremanctl'

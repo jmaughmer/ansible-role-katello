@@ -1,6 +1,8 @@
 ---
-# Shared settings (admin credentials, initial organization and location)
-# belong in group_vars/all so the server and the proxies agree on them.
+# Shared settings (admin credentials, initial organization and location, and
+# the SSL mode the proxies must match) belong in group_vars/all so the server
+# and the proxies agree on them: the proxy-side checks read the server's
+# inventory variables, not play vars.
 - name: Install Foreman with Katello 5.0
   hosts: katello
   become: true

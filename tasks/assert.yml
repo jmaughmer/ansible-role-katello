@@ -49,6 +49,7 @@
       katello_ssl_mode: custom needs katello_ssl_server_cert, katello_ssl_ca_bundle and an
       unencrypted katello_ssl_server_key, all in PEM format.
     quiet: true
+  no_log: true
   when: katello_ssl_mode == 'custom'
 
 - name: Assert the smart proxy settings are complete
@@ -110,6 +111,7 @@
       - katello_admin_password | length >= 8
     fail_msg: "katello_admin_password must be set and at least 8 characters long."
     quiet: true
+  no_log: true
   when: katello_run_installer | bool
 
 - name: Assert the hostname is a lowercase FQDN
@@ -125,11 +127,12 @@
   ansible.builtin.assert:
     that:
       - item.name is defined and item.name | length > 0
-      - item.server_type | default('') in _katello_ldap_server_types
-      - item.host is defined and item.host | length > 0
-      - item.base_dn is defined and item.base_dn | length > 0
-      - item.account is not defined or (item.account_password | default('') | length > 0)
-      - item.state | default('present') in ['present', 'absent']
+      - item.state | default('present') in _katello_states
+      - item.state | default('present') == 'absent' or item.server_type | default('') in _katello_ldap_server_types
+      - item.state | default('present') == 'absent' or (item.host is defined and item.host | length > 0)
+      - item.state | default('present') == 'absent' or (item.base_dn is defined and item.base_dn | length > 0)
+      - item.state | default('present') == 'absent' or item.account is not defined
+        or (item.account_password | default('') | length > 0)
       - item.account_password_update | default(katello_ldap_account_password_update) in ['on_create', 'always']
       - (item.group_mappings | default([]) | rejectattr('usergroup', 'defined') | list | length) == 0
       - item.attributes | default({}) is mapping
@@ -144,6 +147,7 @@
       {{ _katello_ldap_attribute_keys | join(', ') }}, and organizations/locations must be
       a list or "all".
     quiet: true
+  no_log: true
   loop: "{{ katello_ldap_auth_sources }}"
   loop_control:
     label: "{{ item.name | default('(unnamed)') }}"
@@ -249,14 +253,18 @@
       - item.state | default('present') == 'absent'
         or item.auth_source | default('Internal') != 'Internal'
         or item.password | default('') | length > 0
+      - item.state | default('present') == 'absent'
+        or item.auth_source | default('Internal') != 'Internal'
+        or item.mail | default('') | length > 0
       - item.organizations | default([]) | type_debug == 'list'
       - item.locations | default([]) | type_debug == 'list'
       - item.roles | default([]) | type_debug == 'list'
     fail_msg: >-
-      User '{{ item.login | default('(no login)') }}' needs a login, a password (internal
+      User '{{ item.login | default('(no login)') }}' needs a login, a password and mail (internal
       users), list values for roles/organizations/locations, and password_update of
       on_create or always.
     quiet: true
+  no_log: true
   loop: "{{ katello_users }}"
   loop_control:
     label: "{{ item.login | default('(no login)') }}"

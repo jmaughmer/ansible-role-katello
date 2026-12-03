@@ -31,6 +31,7 @@
 
           [vm]
           transparent_hugepages=never
+      register: _katello_tuned_conf
 
     # tuned cannot change kernel settings from inside a container.
     - name: Activate the katello tuned profile
@@ -42,17 +43,22 @@
             state: started
             enabled: true
 
+        # tuned-adm active exits 1 when no profile is active yet.
         - name: Read the active tuned profile
           ansible.builtin.command:
             argv: [tuned-adm, active]
           register: _katello_tuned_active
           changed_when: false
+          failed_when: _katello_tuned_active.rc not in [0, 1]
+          check_mode: false
 
         - name: Select the katello tuned profile
           ansible.builtin.command:
             argv: [tuned-adm, profile, katello]
           changed_when: true
-          when: _katello_tuned_active.stdout is not search('Current active profile:\s*katello\s*$', multiline=true)
+          when: >-
+            _katello_tuned_conf is changed
+            or (_katello_tuned_active.stdout | default('')) is not search('Current active profile:\s*katello\s*$', multiline=true)
 
 - name: Write the recommended settings to custom-hiera.yaml
   when:

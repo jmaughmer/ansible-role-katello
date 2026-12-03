@@ -6,7 +6,7 @@
          | select('in', _katello_tuning_profiles | dict2items
                         | selectattr('value.hosts', '>=', katello_managed_hosts | int)
                         | map(attribute='key') | list)
-         | first }}
+         | first | default('extra-extra-large', true) }}
   when:
     - katello_tuning == 'auto'
     - katello_managed_hosts | int > 0

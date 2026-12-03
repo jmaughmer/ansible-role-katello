@@ -58,6 +58,7 @@
     _katello_install_secret_args:
       - --foreman-initial-admin-password
       - "{{ katello_admin_password }}"
+  no_log: "{{ katello_no_log | bool }}"
   when:
     - katello_deployment == 'server'
     - katello_install_method == 'installer'
@@ -82,6 +83,7 @@
     _katello_install_secret_args:
       - --initial-admin-password
       - "{{ katello_admin_password }}"
+  no_log: "{{ katello_no_log | bool }}"
   when:
     - katello_deployment == 'server'
     - katello_install_method == 'foremanctl'
@@ -102,6 +104,7 @@
       - "{{ _katello_proxy_oauth_key }}"
       - --foreman-proxy-oauth-consumer-secret
       - "{{ _katello_proxy_oauth_secret }}"
+  no_log: "{{ katello_no_log | bool }}"
   when:
     - katello_deployment == 'proxy'
     - katello_install_method == 'installer'
@@ -117,6 +120,7 @@
          + katello_foremanctl_extra_args }}
     _katello_install_initial_args: []
     _katello_install_secret_args: []
+  no_log: "{{ katello_no_log | bool }}"
   when:
     - katello_deployment == 'proxy'
     - katello_install_method == 'foremanctl'
@@ -132,6 +136,7 @@
   register: _katello_installer_version
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Read the parameters foremanctl kept from its last run
   ansible.builtin.slurp:
@@ -140,6 +145,7 @@
   failed_when: false
   # The file holds the initial admin password.
   no_log: true
+  check_mode: false
   when: katello_install_method == 'foremanctl'
 
 # foremanctl adds --add-feature and --server-alias values to the ones it kept,
@@ -153,7 +159,7 @@
     _katello_foremanctl_reset_args: >-
       {{ ['--reset-foreman-puma-workers']
          if (katello_deployment == 'server' and katello_tuning_puma_workers | int == 0
-             and _katello_kept.foreman_puma_workers is defined)
+             and (_katello_kept.foreman_puma_workers | default(none)) is not none)
          else [] }}
   vars:
     _katello_kept: >-
@@ -183,6 +189,16 @@
     src: "{{ _katello_state_file }}"
   register: _katello_last_install
   failed_when: false
+  check_mode: false
+
+# The certificate checksums of the last install, so the certificate update
+# flags are only passed when the certificates really changed.
+- name: Read the certificate checksums of the last install
+  ansible.builtin.slurp:
+    src: "{{ _katello_ssl_state_file }}"
+  register: _katello_last_ssl
+  failed_when: false
+  check_mode: false
 
 # Replacing the certificate of an installed server needs the update flags, and
 # removing foremanctl features or settings needs --remove-feature or --reset-*.
@@ -193,11 +209,17 @@
     _katello_install_runtime_args: >-
       {{ (['--certs-update-server', '--certs-update-server-ca']
           if (katello_deployment == 'server' and katello_install_method == 'installer'
-              and katello_ssl_mode != 'default' and _katello_last_install.content is defined)
+              and katello_ssl_mode != 'default' and _katello_last_install.content is defined
+              and (_katello_last_ssl.content | default('') | b64decode | trim)
+                  != (_katello_ssl_checksums | default([]) | to_json | hash('sha256')))
           else [])
          + ((_katello_foremanctl_stale_features | map('regex_replace', '^', '--remove-feature=') | list
              + _katello_foremanctl_reset_args)
             if katello_install_method == 'foremanctl' else []) }}
     _katello_install_needed: >-
       {{ katello_force_install | bool
-         or (_katello_last_install.content | default('') | b64decode | trim) != _katello_install_fingerprint }}
+         or (_katello_last_install.content | default('') | b64decode | trim) != _katello_install_fingerprint
+         or (katello_install_method == 'foremanctl'
+             and ((_katello_foremanctl_stale_features | default([]) | length > 0)
+                  or (_katello_foremanctl_stale_aliases | default([]) | length > 0)
+                  or (_katello_foremanctl_reset_args | default([]) | length > 0))) }}

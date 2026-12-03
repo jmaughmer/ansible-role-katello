@@ -46,7 +46,13 @@ installer only when one of those changes (or `katello_force_install: true`),
 so an upgraded installer package (from `katello_upgrade_packages`) is applied.
 Changing the initial organization, location, admin username or admin password
 does not re-run it, because the `--initial-*` options only apply to a new
-database.
+database. The certificate checksums are also kept separately in
+`/var/lib/ansible-katello/ssl.sha256`, so the installer's
+`--certs-update-server --certs-update-server-ca` flags are only passed when
+the certificates actually changed, not on every rerun.
+
+The calling play must set `gather_facts: true`: the role reads the host's
+distribution, architecture, hostname and resources from `ansible_facts`.
 
 Both installers remember settings between runs. The role always passes
 `--tuning`, so emptying `katello_tuning` goes back to the `default` profile.

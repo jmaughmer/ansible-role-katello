@@ -127,6 +127,15 @@
         mode: "0644"
       register: _katello_proxy_cert_written
 
+- name: Check whether the proxy certificate files are in place
+  ansible.builtin.stat:
+    path: "{{ _katello_proxy_server_files.cert }}"
+  delegate_to: "{{ katello_proxy_server }}"
+  when: katello_ssl_mode != 'default'
+  register: _katello_proxy_server_cert_present
+
+# In check mode a fresh proxy has no certificate files yet, so the checks are
+# skipped there.
 - name: Check the proxy certificate
   ansible.builtin.include_tasks:
     file: ssl_check.yml
@@ -134,13 +143,16 @@
       delegate_to: "{{ katello_proxy_server }}"
   vars:
     _katello_ssl_check: "{{ _katello_proxy_server_files }}"
-  when: katello_ssl_mode != 'default'
+  when:
+    - katello_ssl_mode != 'default'
+    - not ansible_check_mode or _katello_proxy_server_cert_present.stat.exists
 
 - name: Decide whether the bundle must be (re)generated
   ansible.builtin.stat:
     path: "{{ _katello_proxy_bundle_server_path[katello_install_method] }}"
   delegate_to: "{{ katello_proxy_server }}"
   register: _katello_proxy_bundle_stat
+  check_mode: false
 
 - name: Set the bundle generation flags
   ansible.builtin.set_fact:
@@ -168,6 +180,7 @@
          + (['--certs-update-server'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
+  check_mode: false
   when:
     - katello_install_method == 'installer'
     - not _katello_proxy_bundle_exists or katello_proxy_regenerate_bundle | bool or _katello_proxy_certs_changed | bool
@@ -180,6 +193,7 @@
          + (['--certificate-renew'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
+  check_mode: false
   when:
     - katello_install_method == 'foremanctl'
     - not _katello_proxy_bundle_exists or katello_proxy_regenerate_bundle | bool or _katello_proxy_certs_changed | bool
@@ -192,6 +206,7 @@
   delegate_to: "{{ katello_proxy_server }}"
   register: _katello_proxy_bundle
   no_log: true
+  check_mode: false
 
 - name: Create the state directory
   ansible.builtin.file:
@@ -219,9 +234,10 @@
 - name: Decode the bundle on the proxy
   ansible.builtin.shell:
     cmd: >-
-      set -o pipefail &&
       umask 077 &&
       base64 -d {{ (_katello_proxy_bundle_path ~ '.b64') | quote }} > {{ _katello_proxy_bundle_path | quote }}
+  args:
+    executable: /bin/bash
   changed_when: true
   when: _katello_proxy_bundle_b64 is changed or not _katello_proxy_bundle_local.stat.exists
 
@@ -235,6 +251,7 @@
   delegate_to: "{{ katello_proxy_server }}"
   register: _katello_proxy_answers
   no_log: true
+  check_mode: false
   when: katello_install_method == 'installer'
 
 - name: Extract the OAuth credentials
