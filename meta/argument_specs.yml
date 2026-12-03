@@ -56,7 +56,9 @@ argument_specs:
         description: Fail on a failed pre-flight check instead of warning.
       katello_min_memory_mb:
         type: int
-        description: Minimum RAM in MB (19456 for a server, 11776 for a proxy).
+        description: Minimum RAM in MB. Defaults to 95% of the documented sizing
+          (19456 for the default 20 GB server profile, 11673 for a 12 GB proxy),
+          because MemTotal always reports below the allocated memory.
       katello_min_swap_mb:
         type: int
         default: 3900

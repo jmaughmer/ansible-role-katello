@@ -34,9 +34,12 @@ katello_set_hostname: false
 katello_preflight_checks: true
 katello_preflight_enforce: true
 # The server minimums follow the selected tuning profile (default: 20 GB, 4 cores).
+# Both branches keep 5% headroom: MemTotal reports below the allocation (a
+# 12 GB proxy VM shows ~11700 MB), so a bare-gigabyte threshold fails on
+# correctly sized hosts.
 katello_min_memory_mb: >-
   {{ (_katello_tuning_profiles[_katello_tuning_profile | default('default', true)].ram_gb * 1024 * 0.95) | int
-     if katello_deployment == 'server' else 11776 }}
+     if katello_deployment == 'server' else (12 * 1024 * 0.95) | int }}
 katello_min_swap_mb: 3900
 katello_min_cpus: >-
   {{ _katello_tuning_profiles[_katello_tuning_profile | default('default', true)].cpus
