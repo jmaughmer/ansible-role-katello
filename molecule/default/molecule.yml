@@ -18,15 +18,16 @@
 # prepare, server+proxy converges, idempotence and verify; longer on slower
 # storage).
 #
-# Default VMIDs are the repo's 9311-9312 band, via LAB_VMID_0/1 so the lab's
-# `mlab` runner can claim a free band per run and allow parallel runs of this
-# repo; a plain molecule test uses the pinned band, one lab run at a time.
+# Default VMIDs are the repo's 9311-9312 home band, via LAB_VMID_0/1 so the
+# lab's `mlab` runner can claim a free band (9400-9499) per run. A raw
+# `molecule test` must override LAB_VMID_0/1: 9311 is occupied by the
+# persistent tenant katello-sandbox until it moves (lab VMID map).
 # Needs the memory/cores passthrough patch in the molecule-proxmox driver
 # (ct-bootstrap.sh re-applies it after pipx upgrades).
 #
 # Run on the lab's molecule control machine:
 #   /root/labnet/mlab test -s default              # parallel-safe, recommended
-#   molecule test                                  # pinned band
+#   molecule test                                  # needs a LAB_VMID_0/1 override
 #
 # The Katello 5.0 installer ships for EL9 only; on EL10 the role installs
 # with foremanctl, which this scenario does not run (see README "Testing").

@@ -4,9 +4,7 @@
 
 ### Added
 
-- Preflight requires a `mail` attribute for internal users (`katello_internal_users`), matching what the Foreman API demands.
-- Role tags and a fact-gathering guard let tagged and fact-free runs behave; the README tag list matches.
-- `tuning.yml` falls back to safe defaults when computed thread/pool values exceed their upper bounds, instead of writing out-of-range settings.
+- Preflight requires a `mail` attribute for internal users (`katello_users`), matching what the Foreman API demands.
 
 ### Fixed
 

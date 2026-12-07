@@ -31,8 +31,9 @@ method as its server, so it must run the same EL major version.
 6. Runs `dnf upgrade`, installs chrony, the UTF-8 locale, and `foreman-installer-katello` or `foremanctl`.
 7. Opens the firewall (installer: 8000, 9090, http, https; foremanctl: 8000, 8443, http, https).
    Applies OS tuning (tuned, THP off) and the recommended installer settings.
-8. Runs the installer, then waits for `/api/v2/ping` to report `ok`.
-9. Optionally sets up a custom or role-generated SSL certificate and enables plugins.
+8. Optionally writes a custom or role-generated SSL certificate (before the
+   installer) and folds the plugin lists into the installer arguments.
+9. Runs the installer, then waits for `/api/v2/ping` to report `ok`.
 10. Optionally creates organizations and locations, LDAP / Active Directory
    authentication, content credentials (GPG keys, certificates), products and
    repositories, a Red Hat subscription manifest per organization and Red Hat
@@ -72,6 +73,13 @@ cp examples/inventory.example.yml inventory.yml   # edit the host name
 ansible-vault create group_vars/all/vault.yml   # vault_katello_admin_password: ...
 ansible-playbook examples/site.yml --ask-vault-pass
 ```
+
+`katello_admin_password` rides in the installer's command line for the
+duration of the first run, so any local user on the target host can read it
+from the process table while the async install runs — `no_log` hides it from
+Ansible's own output, but both upstream CLIs take the password as a flag, so
+this is an upstream limitation. Avoid concurrent logins to the host during
+installation.
 
 The role needs ansible-core 2.16 or later, the first release that supports
 Python 3.12, which EL10 runs.
@@ -545,12 +553,14 @@ prepare them, 10 minutes for the converges (the real installers included),
 2 for the idempotence re-run and 1 for verify.
 
 ```bash
-molecule test                               # pinned band, one lab run at a time
+molecule test                               # raw run: override LAB_VMID_0/1 first
 /root/labnet/mlab test -s default           # parallel-safe run on the control machine
 ```
 
 The VMIDs come from `LAB_VMID_0/1` and default to the pinned 9311–9312 band; the lab's `mlab`
-wrapper claims a free band (and an isolated ephemeral directory) per run.
+wrapper claims a free band (9400–9499, plus an isolated ephemeral directory) per run, so `mlab`
+runs never use the default. A raw `molecule test` must override `LAB_VMID_0/1`: per the lab's
+VMID map, 9311 is occupied by the persistent tenant `katello-sandbox` until it moves.
 
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
 [`.ansible-lint`](.ansible-lint)). There is no CI; run the lint and Molecule from the control

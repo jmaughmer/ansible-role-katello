@@ -16,7 +16,7 @@
     state: present
 
 - name: Keep the clock synchronized
-  ansible.builtin.systemd_service:
+  ansible.builtin.systemd:
     name: chronyd
     state: started
     enabled: true

@@ -38,7 +38,7 @@
       when: ansible_facts['virtualization_type'] | default('') not in ['docker', 'podman', 'container', 'containerd']
       block:
         - name: Start tuned
-          ansible.builtin.systemd_service:
+          ansible.builtin.systemd:
             name: tuned
             state: started
             enabled: true

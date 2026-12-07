@@ -450,6 +450,10 @@
           - "'Molecule Location' in (_katello_test_proxy.json.locations | map(attribute='name') | list)"
         fail_msg: "{{ _katello_test_proxy.json | to_nice_yaml }}"
 
+    # community.crypto.get_certificate (below) needs Python + ssl on the
+    # managed host — present after the foreman-proxy-content converge;
+    # prepare.yml alone does not install it. The collection itself lives on
+    # the control machine (declared in requirements.yml, preinstalled there).
     - name: Read the proxy's web certificate
       community.crypto.get_certificate:
         host: "{{ katello_hostname }}"
