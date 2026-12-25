@@ -555,9 +555,9 @@ seeds `/etc/hosts` with both FQDNs and addresses — the RAM, swap, CPU, SELinux
 reverse-DNS and system-FQDN pre-flight checks are all enforced (the lab's DHCP names are not
 registered in DNS, and `getent` consults `/etc/hosts` first). Converge runs the real
 `foreman-installer --scenario katello` on the server (`katello_ssl_mode: selfsigned`,
-`katello_tuning: auto`) and registers the smart proxy to it. The sequence is destroy → syntax →
-create → prepare → converge → idempotence (a second converge must change nothing) → verify →
-destroy, and [`verify.yml`](molecule/default/verify.yml) checks:
+`katello_tuning: auto`) and registers the smart proxy to it. The sequence is syntax → create →
+prepare → converge → idempotence (a second converge must change nothing) → verify; mlab owns
+cleanup, and this scenario has no destroy actions. [`verify.yml`](molecule/default/verify.yml) checks:
 
 - `/api/v2/ping` reports every service `ok`, the Katello plugin is 5.0.x, and the install
   fingerprint was recorded;
@@ -578,29 +578,27 @@ default `rhel-9-for-x86_64-baseos-rpms`) uploads it to `Molecule Org` and enable
 repository. Both need services the lab does not carry: a reachable LDAP/AD server, or a
 subscription-manager host with CDN access.
 
-Tests run on the lab's molecule control machine: `molecule`, `molecule-proxmox` and the role's
-collections (`theforeman.foreman` included) are preinstalled there, and the driver's connection
-secrets and SSH key live only in the control machine's own config files. Nothing lab-specific is
-in this repo beyond the fleet template name and the default VMID band (9311–9312); hosts,
-tokens and subnets never leave the control machine. The Test Lab project's `molecule-labnet/`
-directory documents the lab itself. A full `molecule test` took 20 minutes on
-the lab's hardware: roughly 4 minutes to clone the two VMs, 3 minutes to
-prepare them, 10 minutes for the converges (the real installers included),
-2 for the idempotence re-run and 1 for verify.
+Only the approved entry point is `/root/labnet/mlab test -s default` on the lab's molecule
+control machine. Raw `molecule test` and raw driver actions such as `molecule create`,
+`molecule destroy`, `molecule converge`, `molecule prepare`, or `molecule verify` are prohibited
+unconditionally, even when `LAB_VMID_0/1` are set. Do not use occupied or reused IDs, including
+9311/9312; only mlab may claim its free 9400–9499 band or its separately documented ephemeral
+9350 lab-demo band. The driver's connection secrets and SSH key live only in the control
+machine's config files; hosts, tokens and subnets never leave it. The Test Lab project's
+`molecule-labnet/` directory documents the lab itself.
 
 ```bash
-molecule test                               # raw run: override LAB_VMID_0/1 first
-/root/labnet/mlab test -s default           # parallel-safe run on the control machine
+/root/labnet/mlab test -s default           # the only approved scenario entry point
 ```
 
-The VMIDs come from `LAB_VMID_0/1` and default to the pinned 9311–9312 band; the lab's `mlab`
-wrapper claims a free band (9400–9499, plus an isolated ephemeral directory) per run, so `mlab`
-runs never use the default. A raw `molecule test` must override `LAB_VMID_0/1`: per the lab's
-VMID map, 9311 is occupied by the persistent tenant `katello-sandbox` until it moves.
+`LAB_VMID_0/1` are required by the scenario and have no fallback. mlab supplies them from its
+claimed band and owns VM cleanup. A full approved run took about 20 minutes on the lab's
+hardware: roughly 4 minutes to clone the two VMs, 3 minutes to prepare them, 10 minutes for the
+converges (the real installers included), 2 for the idempotence re-run and 1 for verify.
 
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
-[`.ansible-lint`](.ansible-lint)). There is no CI; run the lint and Molecule from the control
-machine.
+[`.ansible-lint`](.ansible-lint)). There is no CI; run the lint from the control machine and use
+only the approved mlab entry point above for the scenario.
 
 Not covered by the scenario: the EL10 `foremanctl` path — command building, feature handling and
 `foremanctl deploy`/`deploy-proxy` behavior (the removed `foremanctl` container scenario; Katello

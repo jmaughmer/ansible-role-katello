@@ -27,6 +27,20 @@ class KT01MoleculeSafetyTests(unittest.TestCase):
         self.assertNotIn("9312", str(platforms))
 
 
+class X01RawRunProhibitionTests(unittest.TestCase):
+    def test_documentation_allows_only_the_mlab_entry_point(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("prohibited", readme)
+        self.assertIn("unconditionally", readme)
+        self.assertIn("/root/labnet/mlab test -s default", readme)
+        self.assertNotIn("\nmolecule test ", readme)
+        self.assertNotIn("default to the pinned 9311", readme)
+        scenario = (ROOT / "molecule/default/molecule.yml").read_text(encoding="utf-8")
+        self.assertIn("prohibited unconditionally", scenario)
+        self.assertNotIn("${LAB_VMID_0:-", scenario)
+        self.assertNotIn("${LAB_VMID_1:-", scenario)
+
+
 class KT02ForemanctlOwnershipTests(unittest.TestCase):
     @staticmethod
     def stale_entries(kept, desired, owned):
