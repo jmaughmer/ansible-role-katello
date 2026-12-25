@@ -127,11 +127,17 @@ katello_tuned_parent_profile: throughput-performance
 katello_installer_extra_args: []
 # foremanctl only: features to add (see "foremanctl features"; underscores
 # and hyphens are both accepted), extra hostnames the server answers on, and
-# extra arguments. foremanctl remembers features and aliases between runs, so
-# the role removes the ones that are no longer listed, including ones added
-# outside the role.
+# extra arguments. foremanctl remembers features and aliases between runs. The
+# role adds desired entries but removes a stale entry only when it is explicitly
+# listed in the corresponding owned list below; unowned administrator entries
+# are preserved.
 katello_foremanctl_features: []
 katello_foremanctl_server_aliases: []
+# Entries owned by previous role runs which may be removed when omitted from
+# the desired lists. Feature names accept underscores and hyphens. Empty lists
+# disable stale-entry removal, including on the first run.
+katello_foremanctl_owned_features: []
+katello_foremanctl_owned_server_aliases: []
 katello_foremanctl_extra_args: []
 
 # Plugins, enabled with foreman-installer --enable-foreman-plugin-<name>,

@@ -57,11 +57,15 @@ distribution, architecture, hostname and resources from `ansible_facts`.
 
 Both installers remember settings between runs. The role always passes
 `--tuning`, so emptying `katello_tuning` goes back to the `default` profile.
-With `foremanctl`, the role also removes features and server aliases that are
-no longer in `katello_foremanctl_features` or `katello_foremanctl_server_aliases`
-(`--remove-feature`, and for aliases an edit of
+With `foremanctl`, desired features and server aliases are passed to the
+installer, but stale entries are removed only when they are explicitly listed
+in `katello_foremanctl_owned_features` or
+`katello_foremanctl_owned_server_aliases` and are no longer in the desired
+lists. This ownership opt-in preserves entries created by administrators or
+other tools. For aliases, removal uses an edit of
 `/var/lib/foremanctl/parameters.yaml`, because foremanctl cannot drop one
-alias). With `foreman-installer`, removing a plugin from the lists does not
+alias. Empty ownership lists disable stale-entry removal, including on the
+first run. With `foreman-installer`, removing a plugin from the lists does not
 uninstall it.
 
 ## Usage
@@ -110,8 +114,10 @@ hardware.
 | `katello_tuning` | `""` | `auto`, `default`, `medium`, `large`, `extra-large`, `extra-extra-large` |
 | `katello_managed_hosts` | `0` | Expected host count, used by `katello_tuning: auto`. |
 | `katello_installer_extra_args` | `[]` | Extra `foreman-installer` flags. |
-| `katello_foremanctl_features` | `[]` | Passed as `--add-feature=` (`remote_execution` becomes `remote-execution`); features no longer listed are removed. |
-| `katello_foremanctl_server_aliases` | `[]` | Passed as `--server-alias=`; aliases no longer listed are removed. |
+| `katello_foremanctl_features` | `[]` | Passed as `--add-feature=` (`remote_execution` becomes `remote-execution`). |
+| `katello_foremanctl_owned_features` | `[]` | Features owned by previous role runs; only these may be removed when omitted from the desired features. |
+| `katello_foremanctl_server_aliases` | `[]` | Passed as `--server-alias=`. |
+| `katello_foremanctl_owned_server_aliases` | `[]` | Aliases owned by previous role runs; only these may be removed when omitted from the desired aliases. |
 | `katello_preflight_enforce` | `true` | `false` turns failed checks into warnings. |
 | `katello_manage_rhel_repos` | `true` | Turn off if RHEL content comes from elsewhere. |
 | `katello_manage_firewall` | `true` | |

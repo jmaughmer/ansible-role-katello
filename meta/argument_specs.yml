@@ -176,14 +176,28 @@ argument_specs:
         default: []
         description: >-
           Features passed to foremanctl with --add-feature (underscores become hyphens).
-          Features foremanctl remembers that are not listed are removed.
+          Stale features are removed only when explicitly owned by the role.
+      katello_foremanctl_owned_features:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          Features owned by previous role runs. Only owned features omitted from
+          katello_foremanctl_features may be removed; unowned entries are preserved.
       katello_foremanctl_server_aliases:
         type: list
         elements: str
         default: []
         description: >-
-          Extra hostnames passed to foremanctl deploy with --server-alias. Aliases
-          foremanctl remembers that are not listed are removed.
+          Extra hostnames passed to foremanctl deploy with --server-alias. Stale
+          aliases are removed only when explicitly owned by the role.
+      katello_foremanctl_owned_server_aliases:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          Server aliases owned by previous role runs. Only owned aliases omitted
+          from katello_foremanctl_server_aliases may be removed.
       katello_foremanctl_extra_args:
         type: list
         elements: str

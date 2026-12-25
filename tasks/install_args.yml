@@ -26,6 +26,7 @@
     # Always passed: both installers remember the last profile.
     _katello_tuning_args: ['--tuning', "{{ _katello_tuning_profile | default('', true) or 'default' }}"]
     _katello_foremanctl_features: "{{ katello_foremanctl_features | map('replace', '_', '-') | unique | list }}"
+    _katello_foremanctl_owned_features: "{{ katello_foremanctl_owned_features | map('replace', '_', '-') | unique | list }}"
 
     _katello_tuning_installer_args: >-
       {{ (['--foreman-foreman-service-puma-threads-max', katello_tuning_puma_threads | string]
@@ -148,14 +149,19 @@
   check_mode: false
   when: katello_install_method == 'foremanctl'
 
-# foremanctl adds --add-feature and --server-alias values to the ones it kept,
-# so the ones that are no longer listed must be removed. It also keeps the
-# Puma workers, so going back to 0 resets them to its own calculation.
-- name: Find the foremanctl features, server aliases and settings that are no longer listed
+# foremanctl adds --add-feature and --server-alias values to the ones it kept.
+# Only entries explicitly owned by an earlier role run may be removed when they
+# are no longer desired; administrator and other tools' entries are preserved.
+# It also keeps the Puma workers, so going back to 0 resets them to its own
+# calculation.
+- name: Find owned foremanctl features and aliases that are no longer listed
   ansible.builtin.set_fact:
-    _katello_foremanctl_stale_features: "{{ _katello_kept.features | default([]) | reject('in', _katello_foremanctl_features) | list }}"
-    _katello_foremanctl_kept_aliases: "{{ _katello_kept.server_aliases | default([]) | select('in', _katello_wanted_aliases) | list }}"
-    _katello_foremanctl_stale_aliases: "{{ _katello_kept.server_aliases | default([]) | reject('in', _katello_wanted_aliases) | list }}"
+    _katello_foremanctl_stale_features: >-
+      {{ _katello_kept.features | default([]) | select('in', _katello_foremanctl_owned_features)
+         | reject('in', _katello_foremanctl_features) | list }}
+    _katello_foremanctl_stale_aliases: >-
+      {{ _katello_kept.server_aliases | default([]) | select('in', katello_foremanctl_owned_server_aliases)
+         | reject('in', _katello_wanted_aliases) | list }}
     _katello_foremanctl_reset_args: >-
       {{ ['--reset-foreman-puma-workers']
          if (katello_deployment == 'server' and katello_tuning_puma_workers | int == 0
@@ -169,6 +175,15 @@
     _katello_wanted_aliases: >-
       {{ katello_foremanctl_server_aliases if katello_deployment == 'server'
          else _katello_kept.server_aliases | default([]) }}
+  when: katello_install_method == 'foremanctl'
+
+- name: Preserve foremanctl aliases not owned for removal
+  ansible.builtin.set_fact:
+    _katello_foremanctl_kept_aliases: "{{ _katello_kept.server_aliases | default([]) | reject('in', _katello_foremanctl_stale_aliases) | list }}"
+  vars:
+    _katello_kept: >-
+      {{ ((_katello_foremanctl_params.content | b64decode | from_yaml) or {})
+         if _katello_foremanctl_params.content is defined else {} }}
   when: katello_install_method == 'foremanctl'
 
 # Certificate, bundle and custom-hiera.yaml checksums and the installer
