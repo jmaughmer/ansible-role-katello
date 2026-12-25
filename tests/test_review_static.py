@@ -160,5 +160,45 @@ class KT06PackageUpgradeTests(unittest.TestCase):
         self.assertNotIn("*", invocation(True, ["chrony"]))
 
 
+class KT07UserCreationTests(unittest.TestCase):
+    @staticmethod
+    def credentials_required(existing, state="present", auth_source="Internal", password="", mail=""):
+        return not (
+            state == "absent"
+            or auth_source != "Internal"
+            or existing
+            or (password and mail)
+        )
+
+    def test_existing_sparse_users_and_new_user_validation(self):
+        self.assertFalse(self.credentials_required(existing=True))
+        self.assertTrue(self.credentials_required(existing=False))
+        self.assertFalse(
+            self.credentials_required(existing=False, password="secret", mail="u@example.com")
+        )
+        self.assertFalse(self.credentials_required(existing=False, state="absent"))
+        self.assertFalse(
+            self.credentials_required(existing=False, auth_source="Corp AD")
+        )
+
+    def test_assertion_uses_existing_user_lookup(self):
+        general = next(
+            task for task in load_yaml("tasks/assert.yml")
+            if task["name"] == "Assert the users are complete"
+        )
+        self.assertNotIn("item.password |", str(general["ansible.builtin.assert"]["that"]))
+        self.assertNotIn("item.mail", str(general["ansible.builtin.assert"]["that"]))
+        users = load_yaml("tasks/users.yml")
+        creation_check = next(
+            task for task in users if task["name"] == "Assert required fields for new internal users"
+        )
+        self.assertIn(
+            "item.login in _katello_existing_logins",
+            str(creation_check["ansible.builtin.assert"]["that"]),
+        )
+        create = next(task for task in users if task["name"] == "Create internal users")
+        self.assertIn("default(omit)", create["theforeman.foreman.user"]["auth_source"])
+
+
 if __name__ == "__main__":
     unittest.main()

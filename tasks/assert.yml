@@ -262,19 +262,14 @@
       - item.login is defined and item.login | length > 0
       - item.state | default('present') in _katello_states
       - item.password_update | default(katello_users_password_update) in ['on_create', 'always']
-      - item.state | default('present') == 'absent'
-        or item.auth_source | default('Internal') != 'Internal'
-        or item.password | default('') | length > 0
-      - item.state | default('present') == 'absent'
-        or item.auth_source | default('Internal') != 'Internal'
-        or item.mail | default('') | length > 0
       - item.organizations | default([]) | type_debug == 'list'
       - item.locations | default([]) | type_debug == 'list'
       - item.roles | default([]) | type_debug == 'list'
     fail_msg: >-
-      User '{{ item.login | default('(no login)') }}' needs a login, a password and mail (internal
-      users), list values for roles/organizations/locations, and password_update of
-      on_create or always.
+      User '{{ item.login | default('(no login)') }}' needs a login, list values for
+      roles/organizations/locations, and password_update of on_create or always.
+      Password and mail requirements for new internal users are checked after the
+      existing-user lookup.
     quiet: true
   no_log: true
   loop: "{{ katello_users }}"

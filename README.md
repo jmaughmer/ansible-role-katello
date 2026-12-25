@@ -479,8 +479,10 @@ katello_ldap_auth_sources:
 ## Users and user groups
 
 Internal (local) users and user groups are created after the LDAP sources,
-so a user or group can refer to them. Foreman requires `mail` for a user
-without an auth source, so internal users must set it.
+so a user or group can refer to them. New internal users need both `password`
+and `mail`; existing internal users can be updated with only `login` and their
+desired attributes. Omitted `mail` and `auth_source` are preserved for existing
+users.
 
 ```yaml
 katello_users:
@@ -520,7 +522,8 @@ katello_usergroups:
 - Passwords: Foreman never returns a password, so the role sends it only when
   it creates a user (`katello_users_password_update: on_create`). Set it, or a
   user's `password_update`, to `always` to reset passwords on every run (that
-  run then always reports a change).
+  run then always reports a change). Sparse `state: absent` entries need only
+  `login` and `state`.
 - Groups: `users`, `usergroups` and `roles` replace what the group has. A key
   you leave out is left alone, so leave out `users` on LDAP-synced groups.
   Nested groups can be defined later in the list.

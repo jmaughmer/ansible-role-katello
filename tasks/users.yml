@@ -11,6 +11,28 @@
   no_log: true
   check_mode: false
 
+# Password and mail are creation requirements, not requirements for sparse
+# updates of an existing internal user. The lookup above makes that distinction
+# without sending another API request or exposing credentials in the assertion.
+- name: Assert required fields for new internal users
+  ansible.builtin.assert:
+    that:
+      - item.state | default('present') == 'absent'
+        or item.auth_source | default('Internal') != 'Internal'
+        or item.login in _katello_existing_logins
+        or (item.password | default('') | length > 0 and item.mail | default('') | length > 0)
+    fail_msg: >-
+      New internal user '{{ item.login | default('(no login)') }}' needs both a
+      password and mail. Existing internal users may omit them; LDAP users and
+      state: absent entries do not require them.
+    quiet: true
+  no_log: true
+  loop: "{{ katello_users }}"
+  loop_control:
+    label: "{{ item.login | default('(no login)') }}"
+  vars:
+    _katello_existing_logins: "{{ _katello_existing_users.json.results | map(attribute='login') | list }}"
+
 # The Foreman API never returns passwords, so setting one always reports a
 # change. By default a password is only sent when the user is created.
 - name: Create internal users
@@ -33,7 +55,10 @@
     description: "{{ item.description | default(omit) }}"
     admin: "{{ item.admin | default(false) }}"
     roles: "{{ item.roles | default(omit) }}"
-    auth_source: "{{ item.auth_source | default('Internal') }}"
+    auth_source: >-
+      {{ (item.auth_source | default(omit))
+         if (item.state | default('present') == 'absent' or item.login in _katello_existing_logins)
+         else (item.auth_source | default('Internal')) }}
     organizations: "{{ item.organizations | default([katello_initial_organization]) }}"
     locations: "{{ item.locations | default([katello_initial_location]) }}"
     default_organization: "{{ item.default_organization | default(omit) }}"

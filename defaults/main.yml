@@ -248,11 +248,12 @@ katello_ldap_auth_sources: []
 # only set when an LDAP source is created. "always" sets it on every run (a
 # source's own account_password_update overrides this).
 katello_ldap_account_password_update: on_create
-# Internal (local) users. Required: login, and password for a new internal
-# user. Foreman itself requires "mail" for a user without an auth source, so
-# internal users must set it too. Optional: firstname, lastname, description,
-# admin (false), roles, organizations/locations (the initial ones),
-# default_organization, default_location, locale, timezone, auth_source
+# Internal (local) users. Required: login, plus password and mail for a new
+# internal user. Existing internal users may supply only login and desired
+# attributes; omitted mail and auth_source are preserved. Foreman requires
+# "mail" for a new user without an auth source. Optional: firstname, lastname,
+# description, admin (false), roles, organizations/locations (the initial
+# ones), default_organization, default_location, locale, timezone, auth_source
 # (Internal; or the name of an LDAP source to pre-create an LDAP user),
 # password_update and state.
 #
