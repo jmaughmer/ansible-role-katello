@@ -478,7 +478,9 @@ katello_ldap_auth_sources:
   such as `Datacenter East/Rack 12`), or `all` for every one on the server at
   the time of the run. The default is the initial organization and location.
   Organizations and locations from `katello_organizations`/`katello_locations`
-  are created first, so you can use them here. Set `state: absent` to remove a source.
+  are created first, so you can use them here. Set `state: absent` with only
+  `name` and `state` to remove a source by its existing ID; a missing source is
+  a no-op. Present entries still require the creation fields above.
 - For an AD forest, point `host` at a Global Catalog (port 3269 with TLS).
 
 ## Users and user groups

@@ -208,8 +208,10 @@ katello_verify_retries: 30
 katello_verify_delay: 10
 
 # LDAP / Active Directory authentication sources, configured through the
-# Foreman API after the install. Each entry needs name, server_type
-# (active_directory, free_ipa or posix), host and base_dn. Optional keys:
+# Foreman API after the install. Each present entry needs name, server_type
+# (active_directory, free_ipa or posix), host and base_dn. An entry with
+# state: absent needs only name and state; deletion is by the existing ID and
+# a missing source is a no-op. Optional keys:
 # port (636), tls (true), cacert (PEM text, needed if the system trust store
 # does not trust the LDAP server, and always for foremanctl), account,
 # account_password, groups_base, ldap_filter, ldap_group_membership,

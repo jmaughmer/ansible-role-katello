@@ -110,10 +110,39 @@
         state: "{{ item.state }}"
       vars:
         _katello_existing_ldap_names: "{{ _katello_existing_ldaps.json.results | map(attribute='name') | list }}"
-      loop: "{{ _katello_ldap_sources }}"
+      loop: "{{ _katello_ldap_sources | rejectattr('state', 'equalto', 'absent') | list }}"
       loop_control:
         label: "{{ item.name }}"
       no_log: true
+
+    # Sparse deletion uses the collection-independent API: the collection's
+    # create argument spec may require server_type/host/base_dn even for
+    # state: absent. Missing IDs are an idempotent no-op, and check mode never
+    # sends the DELETE request.
+    - name: Delete LDAP auth sources marked absent
+      ansible.builtin.uri:
+        url: "https://{{ katello_hostname }}/api/v2/auth_source_ldaps/{{ _katello_existing_ldap_id }}"
+        method: DELETE
+        user: "{{ katello_admin_username }}"
+        password: "{{ katello_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
+      register: _katello_ldap_delete
+      failed_when: (_katello_ldap_delete.status | default(404)) not in [200, 202, 204, 404]
+      changed_when: (_katello_ldap_delete.status | default(404)) != 404
+      no_log: true
+      loop: "{{ _katello_ldap_sources | selectattr('state', 'equalto', 'absent') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      vars:
+        _katello_existing_ldap_id: >-
+          {{ _katello_existing_ldaps.json.results | default([])
+             | selectattr('name', 'equalto', item.name)
+             | map(attribute='id') | first | default(-1) }}
+      when:
+        - not ansible_check_mode
+        - _katello_existing_ldap_id | int > 0
 
     - name: Create Foreman user groups for LDAP groups
       theforeman.foreman.usergroup:

@@ -226,5 +226,30 @@ class KT08CertificateRenewalTests(unittest.TestCase):
         self.assertFalse(forced(None))       # missing artifact is created by module
 
 
+class KT09LdapAbsentTests(unittest.TestCase):
+    @staticmethod
+    def walk(tasks):
+        for task in tasks:
+            yield task
+            for key in ("block", "rescue", "always"):
+                yield from KT09LdapAbsentTests.walk(task.get(key, []))
+
+    @staticmethod
+    def existing_id(results, name):
+        return next((result["id"] for result in results if result["name"] == name), -1)
+
+    def test_sparse_absent_entry_uses_delete_by_id(self):
+        tasks = list(self.walk(load_yaml("tasks/ldap.yml")))
+        create = next(task for task in tasks if task["name"] == "Create LDAP auth sources")
+        self.assertIn("rejectattr('state', 'equalto', 'absent')", create["loop"])
+        delete = next(task for task in tasks if task["name"] == "Delete LDAP auth sources marked absent")
+        self.assertEqual(delete["ansible.builtin.uri"]["method"], "DELETE")
+        self.assertIn("_katello_existing_ldap_id", delete["ansible.builtin.uri"]["url"])
+        self.assertIn("not ansible_check_mode", delete["when"])
+        self.assertIn("404", str(delete["failed_when"]))
+        self.assertEqual(self.existing_id([{"name": "Old", "id": 42}], "Old"), 42)
+        self.assertEqual(self.existing_id([{"name": "Old", "id": 42}], "Missing"), -1)
+
+
 if __name__ == "__main__":
     unittest.main()
