@@ -159,6 +159,69 @@
     - katello_ssl_mode != 'default'
     - not ansible_check_mode or _katello_proxy_server_cert_present.stat.exists
 
+# A custom or role-generated proxy certificate must belong to the same CA as
+# the Katello server certificate. Check both chains on the server before any
+# bundle generation; a different-CA proxy certificate must not be silently
+# bundled. Default mode leaves CA ownership to the installer and is checked by
+# the explicit mode assertion below instead of assuming file paths.
+- name: Verify the proxy certificate against the Katello server CA
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ _katello_proxy_server_ca_dir }}/ca_cert_bundle.pem"
+      - "{{ _katello_proxy_server_files.cert }}"
+  delegate_to: "{{ katello_proxy_server }}"
+  register: _katello_proxy_server_ca_verify
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - katello_ssl_mode != 'default'
+    - not ansible_check_mode or _katello_proxy_server_cert_present.stat.exists
+
+- name: Verify the Katello server certificate against the same CA
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ _katello_proxy_server_ca_dir }}/ca_cert_bundle.pem"
+      - "{{ _katello_proxy_server_ca_dir }}/foreman_cert.pem"
+  delegate_to: "{{ katello_proxy_server }}"
+  register: _katello_server_ca_verify
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - katello_ssl_mode != 'default'
+    - not ansible_check_mode or _katello_proxy_server_cert_present.stat.exists
+
+- name: Assert custom and selfsigned proxy/server certificates share a CA
+  ansible.builtin.assert:
+    that:
+      - _katello_proxy_server_ca_verify.rc == 0
+      - _katello_server_ca_verify.rc == 0
+    fail_msg: >-
+      The proxy certificate and Katello server certificate must both verify
+      against {{ _katello_proxy_server_ca_dir }}/ca_cert_bundle.pem. A custom or
+      selfsigned proxy certificate from a different CA is not safe to bundle.
+    quiet: true
+  when:
+    - katello_ssl_mode != 'default'
+    - not ansible_check_mode or _katello_proxy_server_cert_present.stat.exists
+
+- name: Assert default mode uses the server default certificate source
+  ansible.builtin.assert:
+    that:
+      - hostvars[katello_proxy_server]['katello_ssl_mode'] | default('default') == 'default'
+    fail_msg: >-
+      Default mode requires the Katello server to use default certificates too;
+      configure the same katello_ssl_mode on the server and proxy.
+    quiet: true
+  when: katello_ssl_mode == 'default'
+
 - name: Decide whether the bundle must be (re)generated
   ansible.builtin.stat:
     path: "{{ _katello_proxy_bundle_server_path[katello_install_method] }}"

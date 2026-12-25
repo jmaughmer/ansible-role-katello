@@ -253,6 +253,10 @@ role; on a proxy the server's CA is copied there for API verification. In
 A smart proxy uses the same `katello_ssl_mode` as its Katello server, which
 the role asserts. With `selfsigned`, the proxy's certificate is signed by the
 server's CA and that CA travels to the proxy inside the certificate bundle.
+Before generating a bundle, custom and selfsigned proxy/server certificate
+chains are both verified against the server's CA bundle; a different-CA proxy
+certificate is rejected. Default mode uses the matching installer-owned
+certificate source rather than assuming role certificate file paths.
 
 Replacing a certificate (new `katello_ssl_server_cert`, or a renewed selfsigned
 one) re-runs the installer with `--certs-update-server --certs-update-server-ca`.

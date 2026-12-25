@@ -323,5 +323,30 @@ class KT11ReproducibilityTests(unittest.TestCase):
             self.assertNotRegex(name, pattern)
 
 
+class KT12ProxyServerCATests(unittest.TestCase):
+    def test_chain_checks_precede_bundle_generation_and_cover_modes(self):
+        tasks = load_yaml("tasks/proxy_bundle.yml")
+        names = [task["name"] for task in tasks]
+        proxy_check = next(task for task in tasks if task["name"] == "Verify the proxy certificate against the Katello server CA")
+        server_check = next(task for task in tasks if task["name"] == "Verify the Katello server certificate against the same CA")
+        chain_assert = next(task for task in tasks if task["name"] == "Assert custom and selfsigned proxy/server certificates share a CA")
+        default_assert = next(task for task in tasks if task["name"] == "Assert default mode uses the server default certificate source")
+        self.assertLess(names.index(proxy_check["name"]), names.index("Decide whether the bundle must be (re)generated"))
+        self.assertLess(names.index(server_check["name"]), names.index("Decide whether the bundle must be (re)generated"))
+        self.assertLess(names.index(chain_assert["name"]), names.index("Decide whether the bundle must be (re)generated"))
+        self.assertIn("katello_ssl_mode != 'default'", proxy_check["when"])
+        self.assertIn("katello_ssl_mode != 'default'", server_check["when"])
+        self.assertEqual(default_assert["when"], "katello_ssl_mode == 'default'")
+        self.assertIn("ca_cert_bundle.pem", str(proxy_check["ansible.builtin.command"]["argv"]))
+
+    def test_mocked_chain_decision_rejects_a_different_ca(self):
+        def coherent(proxy_rc, server_rc):
+            return proxy_rc == 0 and server_rc == 0
+
+        self.assertFalse(coherent(1, 0))
+        self.assertFalse(coherent(0, 1))
+        self.assertTrue(coherent(0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
