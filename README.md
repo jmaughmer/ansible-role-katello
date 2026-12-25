@@ -124,6 +124,8 @@ hardware.
 | `katello_firewall_extra_services` | `[]` | e.g. `dns`, `dhcp`, `tftp`, `puppetmaster`, `mqtt` |
 | `katello_*_rpm` | upstream URLs | Point at a mirror if needed. |
 | `katello_run_installer` | `true` | `false` only prepares the host. |
+| `katello_verify_validate_certs` | `true` | Validate authenticated API TLS certificates. |
+| `katello_verify_ca_file` | role CA bundle for custom/selfsigned, empty for default | CA path on the managed host used for API TLS verification. |
 
 Every variable is listed in
 [`defaults/main.yml`](defaults/main.yml) and
@@ -231,6 +233,12 @@ Before installing, the role checks the certificate against the upstream
 requirements. It must match the key, the key must not have a passphrase, it
 must not be expired or a CA, it must have the FQDN as a DNS SAN and allow Key
 Encipherment, and it must verify against the CA bundle.
+
+Authenticated API calls verify TLS by default (`katello_verify_validate_certs:
+true`). `katello_verify_ca_file` is a CA bundle path on the managed host. In
+`custom` and `selfsigned` modes it defaults to the CA bundle written by the
+role; on a proxy the server's CA is copied there for API verification. In
+`default` mode the system trust store is used unless you supply a CA path.
 
 A smart proxy uses the same `katello_ssl_mode` as its Katello server, which
 the role asserts. With `selfsigned`, the proxy's certificate is signed by the

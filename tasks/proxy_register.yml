@@ -5,6 +5,7 @@
     username: "{{ katello_admin_username }}"
     password: "{{ katello_admin_password }}"
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
+    ca_path: "{{ katello_verify_ca_file | default(omit, true) }}"
     name: "{{ _katello_proxy_fqdn }}"
     url: "https://{{ _katello_proxy_fqdn }}:{{ _katello_proxy_port[katello_install_method] }}"
     organizations: "{{ katello_proxy_organizations }}"
@@ -24,6 +25,7 @@
         password: "{{ katello_admin_password }}"
         force_basic_auth: true
         validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
       register: _katello_proxy_lookup
       no_log: true
 
@@ -40,6 +42,7 @@
         password: "{{ katello_admin_password }}"
         force_basic_auth: true
         validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
       register: _katello_proxy_refresh
       changed_when: false
       until: _katello_proxy_refresh.status == 200

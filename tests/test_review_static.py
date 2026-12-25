@@ -55,5 +55,28 @@ class KT02ForemanctlOwnershipTests(unittest.TestCase):
         self.assertIn("reject('in', _katello_foremanctl_stale_aliases)", tasks)
 
 
+class KT03APITLSTests(unittest.TestCase):
+    def test_verification_is_on_and_uses_a_configured_ca(self):
+        defaults = load_yaml("defaults/main.yml")
+        self.assertIs(defaults["katello_verify_validate_certs"], True)
+        self.assertIn("katello_ssl_dir", defaults["katello_verify_ca_file"])
+        specs = load_yaml("meta/argument_specs.yml")
+        options = specs["argument_specs"]["main"]["options"]
+        self.assertIs(options["katello_verify_validate_certs"]["default"], True)
+        self.assertIn("katello_verify_ca_file", options)
+
+    def test_no_api_task_disables_tls_verification(self):
+        paths = list((ROOT / "tasks").glob("*.yml")) + [
+            ROOT / "molecule/default/verify.yml"
+        ]
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("validate_certs: false", text, str(path))
+            if "validate_certs:" in text:
+                self.assertIn("katello_verify_ca_file", text, str(path))
+        proxy_bundle = (ROOT / "tasks/proxy_bundle.yml").read_text(encoding="utf-8")
+        self.assertIn("Install the Katello server CA for proxy API verification", proxy_bundle)
+
+
 if __name__ == "__main__":
     unittest.main()

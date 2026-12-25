@@ -10,6 +10,7 @@
     password: "{{ katello_admin_password }}"
     force_basic_auth: true
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
+    cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
   loop: [organizations, locations]
   register: _katello_ldap_taxonomies
   no_log: true
@@ -62,6 +63,7 @@
     password: "{{ katello_admin_password }}"
     force_basic_auth: true
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
+    cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
   register: _katello_existing_ldaps
   no_log: true
   check_mode: false
@@ -73,6 +75,7 @@
       username: "{{ katello_admin_username }}"
       password: "{{ katello_admin_password }}"
       validate_certs: "{{ katello_verify_validate_certs | bool }}"
+      ca_path: "{{ katello_verify_ca_file | default(omit, true) }}"
   block:
     # The Foreman API never returns the bind password, so sending it always
     # reports a change. By default it is only sent when the source is created.
@@ -145,6 +148,7 @@
         password: "{{ katello_admin_password }}"
         force_basic_auth: true
         validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
       register: _katello_ldap_list
       no_log: true
 
@@ -161,6 +165,7 @@
         password: "{{ katello_admin_password }}"
         force_basic_auth: true
         validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
       vars:
         _katello_ldap_id: >-
           {{ (_katello_ldap_list.json.results | selectattr('name', 'equalto', item.name) | first).id }}

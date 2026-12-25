@@ -4,6 +4,7 @@
   ansible.builtin.uri:
     url: "https://{{ katello_hostname }}/api/v2/ping"
     validate_certs: "{{ katello_verify_validate_certs | bool }}"
+    cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
     return_content: true
   register: _katello_ping
   until:

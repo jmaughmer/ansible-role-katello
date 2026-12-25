@@ -216,6 +216,46 @@
     group: root
     mode: "0700"
 
+# API clients run on the proxy, so make the server's CA available there for
+# authenticated TLS verification. The read is best-effort in a fresh check-mode
+# run; the copy is skipped until the CA actually exists.
+- name: Create the proxy API CA directory
+  ansible.builtin.file:
+    path: "{{ katello_verify_ca_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when:
+    - katello_ssl_mode != 'default'
+    - katello_verify | bool
+    - katello_verify_ca_file | length > 0
+
+- name: Read the Katello server CA for proxy API verification
+  ansible.builtin.slurp:
+    src: "{{ _katello_proxy_server_ca_dir }}/ca_cert_bundle.pem"
+  delegate_to: "{{ katello_proxy_server }}"
+  register: _katello_proxy_server_api_ca
+  failed_when: false
+  check_mode: false
+  when:
+    - katello_ssl_mode != 'default'
+    - katello_verify | bool
+    - katello_verify_ca_file | length > 0
+
+- name: Install the Katello server CA for proxy API verification
+  ansible.builtin.copy:
+    content: "{{ _katello_proxy_server_api_ca.content | default('') | b64decode }}"
+    dest: "{{ katello_verify_ca_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - katello_ssl_mode != 'default'
+    - katello_verify | bool
+    - katello_verify_ca_file | length > 0
+    - _katello_proxy_server_api_ca.content is defined
+
 - name: Write the bundle to the proxy (base64)
   ansible.builtin.copy:
     content: "{{ _katello_proxy_bundle.content }}"

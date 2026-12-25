@@ -31,6 +31,7 @@
       username: "{{ katello_admin_username }}"
       password: "{{ katello_admin_password }}"
       validate_certs: "{{ katello_verify_validate_certs | bool }}"
+      ca_path: "{{ katello_verify_ca_file | default(omit, true) }}"
   block:
     # Uploading a manifest that is already there reports no change.
     - name: Manage subscription manifests

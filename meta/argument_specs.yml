@@ -292,8 +292,14 @@ argument_specs:
         description: Check /api/v2/ping after installing.
       katello_verify_validate_certs:
         type: bool
-        default: false
-        description: Validate the server certificate during the check.
+        default: true
+        description: Validate the server certificate during authenticated API calls.
+      katello_verify_ca_file:
+        type: str
+        description: >-
+          CA bundle path on the managed host used for API TLS verification.
+          Custom and selfsigned modes default to the role-written CA bundle;
+          default mode uses the system trust store when this is empty.
       katello_verify_retries:
         type: int
         default: 30

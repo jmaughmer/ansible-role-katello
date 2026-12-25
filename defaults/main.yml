@@ -191,9 +191,13 @@ katello_proxy_locations: ["{{ katello_initial_location }}"]
 # Regenerate the proxy's certificate bundle even if one exists.
 katello_proxy_regenerate_bundle: false
 
-# Check /api/v2/ping after installing.
+# Check /api/v2/ping after installing. Authenticated API TLS verification is
+# on by default. katello_verify_ca_file is a path on the managed host; custom
+# and selfsigned modes use the CA bundle written by the role, while default
+# mode uses the system trust store unless a path is supplied explicitly.
 katello_verify: true
-katello_verify_validate_certs: false
+katello_verify_validate_certs: true
+katello_verify_ca_file: "{{ katello_ssl_dir ~ '/ca_cert_bundle.pem' if katello_ssl_mode != 'default' else '' }}"
 katello_verify_retries: 30
 katello_verify_delay: 10
 

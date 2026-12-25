@@ -12,6 +12,7 @@
       username: "{{ katello_admin_username }}"
       password: "{{ katello_admin_password }}"
       validate_certs: "{{ katello_verify_validate_certs | bool }}"
+      ca_path: "{{ katello_verify_ca_file | default(omit, true) }}"
   block:
     # The credential text comes from "content", a "file" on the Ansible
     # controller, or a "url" the controller downloads.
