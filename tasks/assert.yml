@@ -28,6 +28,15 @@
       Katello {{ katello_version }} supports {{ _katello_methods_by_el[_katello_el] | join(', ') }} there.
     quiet: true
 
+- name: Assert package upgrades have an explicit allowlist
+  ansible.builtin.assert:
+    that:
+      - not katello_upgrade_packages | bool or katello_upgrade_package_allowlist | length > 0
+    fail_msg: >-
+      katello_upgrade_packages requires a non-empty katello_upgrade_package_allowlist;
+      full-host package upgrades are not supported.
+    quiet: true
+
 - name: Assert the deployment type and SSL mode are valid
   ansible.builtin.assert:
     that:

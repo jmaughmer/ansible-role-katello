@@ -97,8 +97,13 @@ argument_specs:
         description: RHEL repositories to enable (BaseOS and AppStream for the host's EL version).
       katello_upgrade_packages:
         type: bool
-        default: true
-        description: Run dnf upgrade before installing.
+        default: false
+        description: Upgrade only packages in katello_upgrade_package_allowlist.
+      katello_upgrade_package_allowlist:
+        type: list
+        elements: str
+        default: []
+        description: Packages approved for upgrade when katello_upgrade_packages is true.
       katello_manage_firewall:
         type: bool
         default: true

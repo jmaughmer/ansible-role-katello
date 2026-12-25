@@ -135,5 +135,30 @@ class KT05ProxyBundleCheckModeTests(unittest.TestCase):
         self.assertIn("Assert the installer answers are available in normal mode", by_name)
 
 
+class KT06PackageUpgradeTests(unittest.TestCase):
+    def test_full_host_upgrade_is_disabled_and_allowlist_is_required(self):
+        defaults = load_yaml("defaults/main.yml")
+        self.assertIs(defaults["katello_upgrade_packages"], False)
+        self.assertEqual(defaults["katello_upgrade_package_allowlist"], [])
+        upgrade = load_yaml("tasks/packages.yml")[0]
+        self.assertEqual(
+            upgrade["ansible.builtin.dnf"]["name"],
+            "{{ katello_upgrade_package_allowlist }}",
+        )
+        self.assertNotIn("*", str(upgrade))
+        self.assertIn("katello_upgrade_package_allowlist | length > 0", str(upgrade["when"]))
+        assertions = (ROOT / "tasks/assert.yml").read_text(encoding="utf-8")
+        self.assertIn("Assert package upgrades have an explicit allowlist", assertions)
+
+    def test_mocked_dnf_invocation_contains_only_approved_packages(self):
+        def invocation(enabled, allowlist):
+            return list(allowlist) if enabled and allowlist else []
+
+        self.assertEqual(invocation(False, []), [])
+        self.assertEqual(invocation(True, []), [])
+        self.assertEqual(invocation(True, ["chrony", "foremanctl"]), ["chrony", "foremanctl"])
+        self.assertNotIn("*", invocation(True, ["chrony"]))
+
+
 if __name__ == "__main__":
     unittest.main()

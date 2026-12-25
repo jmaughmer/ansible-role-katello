@@ -67,8 +67,10 @@ katello_rhel_repos:
   - "rhel-{{ _katello_el }}-for-x86_64-baseos-rpms"
   - "rhel-{{ _katello_el }}-for-x86_64-appstream-rpms"
 
-# Run "dnf upgrade" before installing, as the documentation asks.
-katello_upgrade_packages: true
+# Upgrade only explicitly allowed packages before installing. Full-host
+# upgrades are never performed; enabling this without an allowlist is rejected.
+katello_upgrade_packages: false
+katello_upgrade_package_allowlist: []
 
 # Firewall
 katello_manage_firewall: true

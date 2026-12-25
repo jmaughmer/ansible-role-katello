@@ -28,7 +28,7 @@ method as its server, so it must run the same EL major version.
 5. Imports the Foreman (and, for the installer method, OpenVox) signing keys,
    pinned by fingerprint, then installs the `foreman-release`, `katello-repos`
    and (installer method) `openvox8-release` repo packages for the host's EL version.
-6. Runs `dnf upgrade`, installs chrony, the UTF-8 locale, and `foreman-installer-katello` or `foremanctl`.
+6. Optionally upgrades only packages in `katello_upgrade_package_allowlist` (never the full host), then installs chrony, the UTF-8 locale, and `foreman-installer-katello` or `foremanctl`.
 7. Opens the firewall (installer: 8000, 9090, http, https; foremanctl: 8000, 8443, http, https).
    Applies OS tuning (tuned, THP off) and the recommended installer settings.
 8. Optionally writes a custom or role-generated SSL certificate (before the
@@ -44,7 +44,7 @@ arguments, the certificate and `custom-hiera.yaml` checksums and the version
 of the installer package (`foreman-installer-katello`, `foreman-proxy-content`
 or `foremanctl`) in `/var/lib/ansible-katello/install.sha256`. It re-runs the
 installer only when one of those changes (or `katello_force_install: true`),
-so an upgraded installer package (from `katello_upgrade_packages`) is applied.
+so an upgraded installer package in the explicit allowlist (from `katello_upgrade_packages`) is applied.
 Changing the initial organization, location, admin username or admin password
 does not re-run it, because the `--initial-*` options only apply to a new
 database. The certificate checksums are also kept separately in
@@ -123,6 +123,8 @@ hardware.
 | `katello_foremanctl_owned_server_aliases` | `[]` | Aliases owned by previous role runs; only these may be removed when omitted from the desired aliases. |
 | `katello_preflight_enforce` | `true` | `false` turns failed checks into warnings. |
 | `katello_manage_rhel_repos` | `true` | Turn off if RHEL content comes from elsewhere. |
+| `katello_upgrade_packages` | `false` | Upgrade only the explicit package allowlist; never a full-host upgrade. |
+| `katello_upgrade_package_allowlist` | `[]` | Packages approved for upgrade; required when upgrades are enabled. |
 | `katello_manage_firewall` | `true` | |
 | `katello_firewall_extra_services` | `[]` | e.g. `dns`, `dhcp`, `tftp`, `puppetmaster`, `mqtt` |
 | `katello_*_rpm` | upstream URLs | Point at a mirror if needed. |
