@@ -100,5 +100,40 @@ class KT04SecretMaskingTests(unittest.TestCase):
         self.assertNotIn("katello_no_log: false", molecule)
 
 
+class KT05ProxyBundleCheckModeTests(unittest.TestCase):
+    @staticmethod
+    def generation_allowed(check_mode, exists, regenerate=False, changed=False):
+        return not check_mode and (not exists or regenerate or changed)
+
+    def test_check_mode_never_runs_bundle_mutations(self):
+        tasks = load_yaml("tasks/proxy_bundle.yml")
+        generation_tasks = [
+            task for task in tasks
+            if task["name"].startswith("Generate the proxy")
+        ]
+        self.assertEqual(len(generation_tasks), 2)
+        for task in generation_tasks:
+            self.assertNotIn("check_mode", task)
+            self.assertIn("not ansible_check_mode", task["when"])
+        self.assertFalse(self.generation_allowed(True, exists=False))
+        self.assertFalse(self.generation_allowed(True, exists=True, regenerate=True))
+        self.assertTrue(self.generation_allowed(False, exists=False))
+        self.assertTrue(self.generation_allowed(False, exists=True, changed=True))
+
+    def test_dependent_reads_and_writes_have_safe_guards(self):
+        tasks = load_yaml("tasks/proxy_bundle.yml")
+        by_name = {task["name"]: task for task in tasks}
+        read = by_name["Read the bundle from the Katello server"]
+        self.assertIn("not ansible_check_mode or _katello_proxy_bundle_exists", str(read["when"]))
+        for name in (
+            "Write the bundle to the proxy (base64)",
+            "Decode the bundle on the proxy",
+            "Record the bundle checksum for the install fingerprint",
+        ):
+            self.assertIn("_katello_proxy_bundle.content is defined", str(by_name[name]["when"]))
+        self.assertIn("Set check-mode OAuth placeholders", by_name)
+        self.assertIn("Assert the installer answers are available in normal mode", by_name)
+
+
 if __name__ == "__main__":
     unittest.main()

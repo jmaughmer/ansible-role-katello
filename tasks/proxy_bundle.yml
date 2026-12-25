@@ -180,9 +180,9 @@
          + (['--certs-update-server'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
-  check_mode: false
   when:
     - katello_install_method == 'installer'
+    - not ansible_check_mode
     - not _katello_proxy_bundle_exists or katello_proxy_regenerate_bundle | bool or _katello_proxy_certs_changed | bool
 
 - name: Generate the proxy auth bundle with foremanctl
@@ -193,9 +193,9 @@
          + (['--certificate-renew'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
-  check_mode: false
   when:
     - katello_install_method == 'foremanctl'
+    - not ansible_check_mode
     - not _katello_proxy_bundle_exists or katello_proxy_regenerate_bundle | bool or _katello_proxy_certs_changed | bool
 
 # The bundle goes from the server to the proxy through Ansible's memory
@@ -207,6 +207,10 @@
   register: _katello_proxy_bundle
   no_log: true
   check_mode: false
+  when:
+    # A fresh check-mode run has no bundle to read. An existing bundle is
+    # read-only and is safe to inspect while generation is skipped.
+    - not ansible_check_mode or _katello_proxy_bundle_exists | bool
 
 - name: Create the state directory
   ansible.builtin.file:
@@ -258,13 +262,14 @@
 
 - name: Write the bundle to the proxy (base64)
   ansible.builtin.copy:
-    content: "{{ _katello_proxy_bundle.content }}"
+    content: "{{ _katello_proxy_bundle.content | default('') }}"
     dest: "{{ _katello_proxy_bundle_path }}.b64"
     owner: root
     group: root
     mode: "0600"
   register: _katello_proxy_bundle_b64
   no_log: true
+  when: _katello_proxy_bundle.content is defined
 
 - name: Check for the decoded bundle on the proxy
   ansible.builtin.stat:
@@ -279,11 +284,26 @@
   args:
     executable: /bin/bash
   changed_when: true
-  when: _katello_proxy_bundle_b64 is changed or not _katello_proxy_bundle_local.stat.exists
+  when:
+    - _katello_proxy_bundle.content is defined
+    - _katello_proxy_bundle_b64 is changed or not _katello_proxy_bundle_local.stat.exists
 
 - name: Record the bundle checksum for the install fingerprint
   ansible.builtin.set_fact:
-    _katello_proxy_bundle_checksum: "{{ _katello_proxy_bundle.content | hash('sha256') }}"
+    _katello_proxy_bundle_checksum: "{{ _katello_proxy_bundle.content | default('') | hash('sha256') }}"
+  when: _katello_proxy_bundle.content is defined
+
+# Check mode must not require an answers file which a fresh host does not have
+# yet. Non-secret placeholders let argument planning continue without reading
+# or inventing credentials; normal mode still requires the real answers file.
+- name: Set check-mode OAuth placeholders
+  ansible.builtin.set_fact:
+    _katello_proxy_oauth_key: ""
+    _katello_proxy_oauth_secret: ""
+  no_log: true
+  when:
+    - katello_install_method == 'installer'
+    - ansible_check_mode
 
 - name: Read the OAuth credentials from the Katello server's installer answers
   ansible.builtin.slurp:
@@ -292,11 +312,26 @@
   register: _katello_proxy_answers
   no_log: true
   check_mode: false
+  failed_when: false
   when: katello_install_method == 'installer'
+
+- name: Assert the installer answers are available in normal mode
+  ansible.builtin.assert:
+    that:
+      - _katello_proxy_answers.content is defined
+    fail_msg: >-
+      The Katello server installer answers file is missing, so the proxy OAuth
+      credentials cannot be read. Run the server installer first.
+  no_log: true
+  when:
+    - katello_install_method == 'installer'
+    - not ansible_check_mode
 
 - name: Extract the OAuth credentials
   ansible.builtin.set_fact:
     _katello_proxy_oauth_key: "{{ (_katello_proxy_answers.content | b64decode | from_yaml).foreman.oauth_consumer_key }}"
     _katello_proxy_oauth_secret: "{{ (_katello_proxy_answers.content | b64decode | from_yaml).foreman.oauth_consumer_secret }}"
   no_log: true
-  when: katello_install_method == 'installer'
+  when:
+    - katello_install_method == 'installer'
+    - not ansible_check_mode

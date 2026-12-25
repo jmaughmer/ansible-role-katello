@@ -306,7 +306,10 @@ must use `custom` or `selfsigned`.
 
 The proxy needs the server's `katello_admin_username`/`katello_admin_password`
 to register, so keep those in `group_vars/all`. Set
-`katello_proxy_regenerate_bundle: true` to rebuild a bundle.
+`katello_proxy_regenerate_bundle: true` to rebuild a bundle. In check mode the
+role only inspects existing bundles and certificates; it skips bundle
+generation/renewal and dependent writes, so a fresh proxy does not cause a
+missing-bundle or missing-answers failure.
 
 ## Organizations, locations, products and content credentials
 
