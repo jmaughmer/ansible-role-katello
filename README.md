@@ -231,13 +231,18 @@ katello_ssl_mode: selfsigned
 katello_ssl_extra_sans: [DNS:katello.example.com, IP:192.0.2.10]
 katello_ssl_selfsigned_subject: {O: Example Corp, C: US}
 katello_ssl_selfsigned_days: 825      # server certificate
+katello_ssl_selfsigned_renew_days: 30 # renewal window
 katello_ssl_selfsigned_ca_days: 3650  # CA
 ```
 
 Before installing, the role checks the certificate against the upstream
 requirements. It must match the key, the key must not have a passphrase, it
 must not be expired or a CA, it must have the FQDN as a DNS SAN and allow Key
-Encipherment, and it must verify against the CA bundle.
+Encipherment, and it must verify against the CA bundle. Selfsigned server and
+proxy leaf certificates are reissued when their expiry enters
+`katello_ssl_selfsigned_renew_days` (30 days by default); unchanged certificates
+remain idempotent because relative timestamps are still ignored. Custom
+certificates are replaced explicitly by the administrator.
 
 Authenticated API calls verify TLS by default (`katello_verify_validate_certs:
 true`). `katello_verify_ca_file` is a CA bundle path on the managed host. In

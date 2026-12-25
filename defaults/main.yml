@@ -175,6 +175,10 @@ katello_ssl_ca_bundle: ""
 katello_ssl_extra_sans: []
 katello_ssl_selfsigned_key_size: 4096
 katello_ssl_selfsigned_days: 825
+# Reissue a selfsigned leaf certificate when it enters this renewal window.
+# Relative validity timestamps remain ignored for idempotence; this metadata
+# check is the explicit renewal trigger.
+katello_ssl_selfsigned_renew_days: 30
 katello_ssl_selfsigned_ca_days: 3650
 katello_ssl_selfsigned_ca_common_name: "Katello CA {{ katello_hostname }}"
 katello_ssl_selfsigned_subject:

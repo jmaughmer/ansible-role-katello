@@ -114,6 +114,16 @@
         group: root
         mode: "0644"
 
+    - name: Check the proxy certificate renewal window
+      community.crypto.x509_certificate_info:
+        path: "{{ _katello_proxy_server_files.cert }}"
+        valid_at:
+          renew: "+{{ katello_ssl_selfsigned_renew_days }}d"
+      register: _katello_proxy_cert_info
+      failed_when: false
+      # Read-only metadata is safe in check mode; issuance remains module-managed.
+      check_mode: false
+
     - name: Sign the proxy certificate with the CA
       community.crypto.x509_certificate:
         path: "{{ _katello_proxy_server_files.cert }}"
@@ -122,6 +132,8 @@
         ownca_path: "{{ _katello_proxy_server_ca_dir }}/ca_cert_bundle.pem"
         ownca_privatekey_path: "{{ _katello_proxy_server_ca_dir }}/ca_key.pem"
         ownca_not_after: "+{{ katello_ssl_selfsigned_days }}d"
+        # Renew from certificate metadata, not from a moving relative timestamp.
+        force: "{{ not (_katello_proxy_cert_info.valid_at.renew | default(true)) }}"
         owner: root
         group: root
         mode: "0644"

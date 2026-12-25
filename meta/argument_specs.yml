@@ -258,6 +258,10 @@ argument_specs:
         type: int
         default: 825
         description: Validity of selfsigned server certificates in days.
+      katello_ssl_selfsigned_renew_days:
+        type: int
+        default: 30
+        description: Reissue selfsigned leaf certificates inside this renewal window.
       katello_ssl_selfsigned_ca_days:
         type: int
         default: 3650

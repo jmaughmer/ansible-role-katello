@@ -101,6 +101,16 @@
         group: root
         mode: "0644"
 
+    - name: Check the server certificate renewal window
+      community.crypto.x509_certificate_info:
+        path: "{{ _katello_ssl_files.cert }}"
+        valid_at:
+          renew: "+{{ katello_ssl_selfsigned_renew_days }}d"
+      register: _katello_ssl_cert_info
+      failed_when: false
+      # This is a read-only metadata check, including in check mode.
+      check_mode: false
+
     - name: Sign the server certificate with the CA
       community.crypto.x509_certificate:
         path: "{{ _katello_ssl_files.cert }}"
@@ -109,6 +119,9 @@
         ownca_path: "{{ _katello_ssl_files.ca }}"
         ownca_privatekey_path: "{{ katello_ssl_dir }}/ca_key.pem"
         ownca_not_after: "+{{ katello_ssl_selfsigned_days }}d"
+        # Force only for an expired/near-expiry certificate or a missing
+        # artifact. Do not compare relative timestamps on every run.
+        force: "{{ not (_katello_ssl_cert_info.valid_at.renew | default(true)) }}"
         owner: root
         group: root
         mode: "0644"

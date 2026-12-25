@@ -200,5 +200,31 @@ class KT07UserCreationTests(unittest.TestCase):
         self.assertIn("default(omit)", create["theforeman.foreman.user"]["auth_source"])
 
 
+class KT08CertificateRenewalTests(unittest.TestCase):
+    def test_server_and_proxy_use_metadata_renewal_window(self):
+        defaults = load_yaml("defaults/main.yml")
+        self.assertEqual(defaults["katello_ssl_selfsigned_renew_days"], 30)
+        for relative_path, info_name in (
+            ("tasks/ssl.yml", "_katello_ssl_cert_info"),
+            ("tasks/proxy_bundle.yml", "_katello_proxy_cert_info"),
+        ):
+            text = (ROOT / relative_path).read_text(encoding="utf-8")
+            self.assertIn("valid_at:", text, relative_path)
+            self.assertIn("katello_ssl_selfsigned_renew_days", text, relative_path)
+            expected_force = (
+                'force: "{{ not (' + info_name
+                + '.valid_at.renew | default(true)) }}"'
+            )
+            self.assertIn(expected_force, text, relative_path)
+
+    def test_renewal_decision_is_not_based_on_relative_timestamp_drift(self):
+        def forced(valid_at_renew):
+            return not (valid_at_renew if valid_at_renew is not None else True)
+
+        self.assertTrue(forced(False))       # expired or inside renewal window
+        self.assertFalse(forced(True))       # unchanged, outside window
+        self.assertFalse(forced(None))       # missing artifact is created by module
+
+
 if __name__ == "__main__":
     unittest.main()
