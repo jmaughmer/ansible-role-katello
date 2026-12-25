@@ -251,5 +251,35 @@ class KT09LdapAbsentTests(unittest.TestCase):
         self.assertEqual(self.existing_id([{"name": "Old", "id": 42}], "Missing"), -1)
 
 
+class KT10LookupRetryTests(unittest.TestCase):
+    def test_proxy_lookup_retries_before_id_dereference(self):
+        tasks = list(KT09LdapAbsentTests.walk(load_yaml("tasks/proxy_register.yml")))
+        lookup = next(task for task in tasks if task["name"] == "Look up the smart proxy")
+        self.assertIn("retries", lookup)
+        self.assertIn("delay", lookup)
+        self.assertIn("length > 0", str(lookup["until"]))
+        refresh = next(task for task in tasks if task["name"] == "Refresh the smart proxy features")
+        self.assertIn("_katello_proxy_lookup.json.results[0].id", refresh["ansible.builtin.uri"]["url"])
+        self.assertTrue(any(task["name"] == "Assert the smart proxy lookup returned a result" for task in tasks))
+
+    def test_ldap_lookup_retries_and_handles_persistent_empty_results(self):
+        ldap_tasks = load_yaml("tasks/ldap.yml")
+        test_block = next(task for task in ldap_tasks if task["name"] == "Test the LDAP connections")
+        include = test_block["block"][0]
+        self.assertEqual(include["ansible.builtin.include_tasks"], "ldap_test.yml")
+        tasks = list(KT09LdapAbsentTests.walk(load_yaml("tasks/ldap_test.yml")))
+        lookup = next(task for task in tasks if task["name"] == "Look up the LDAP auth source")
+        self.assertIn("retries", lookup)
+        self.assertIn("selectattr('name', 'equalto', item.name)", str(lookup["until"]))
+        self.assertTrue(any(task["name"] == "Assert the LDAP lookup returned the requested source" for task in tasks))
+        self.assertTrue(any(task["name"] == "Report LDAP lookup failure" for task in tasks))
+
+        def retry_succeeds(attempts):
+            return any(bool(attempt) for attempt in attempts)
+
+        self.assertTrue(retry_succeeds([[], [{"id": 7}]]))
+        self.assertFalse(retry_succeeds([[], []]))
+
+
 if __name__ == "__main__":
     unittest.main()

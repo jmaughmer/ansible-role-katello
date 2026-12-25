@@ -1,0 +1,63 @@
+---
+- name: Look up the LDAP auth source with retries
+  block:
+    - name: Look up the LDAP auth source
+      ansible.builtin.uri:
+        url: "https://{{ katello_hostname }}/api/v2/auth_source_ldaps?search=name%3D%22{{ item.name | urlencode }}%22"
+        user: "{{ katello_admin_username }}"
+        password: "{{ katello_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
+      register: _katello_ldap_lookup
+      until:
+        - _katello_ldap_lookup.status == 200
+        - _katello_ldap_lookup.json.results | default([])
+          | selectattr('name', 'equalto', item.name) | list | length > 0
+      retries: "{{ katello_verify_retries }}"
+      delay: "{{ katello_verify_delay }}"
+      no_log: true
+
+    - name: Assert the LDAP lookup returned the requested source
+      ansible.builtin.assert:
+        that:
+          - _katello_ldap_lookup.json.results | default([])
+            | selectattr('name', 'equalto', item.name) | list | length > 0
+        fail_msg: >-
+          The Katello API returned no LDAP auth source named '{{ item.name }}'.
+      no_log: true
+  rescue:
+    - name: Report LDAP lookup failure
+      ansible.builtin.fail:
+        msg: >-
+          LDAP auth source '{{ item.name }}' did not appear in the Katello API
+          after {{ katello_verify_retries }} attempts. Check source creation and
+          API consistency before testing its connection.
+
+- name: Select the LDAP auth source ID
+  ansible.builtin.set_fact:
+    _katello_ldap_id: >-
+      {{ _katello_ldap_lookup.json.results
+         | selectattr('name', 'equalto', item.name)
+         | map(attribute='id') | first }}
+  no_log: true
+
+- name: Test the LDAP auth source connection
+  ansible.builtin.uri:
+    url: "https://{{ katello_hostname }}/api/v2/auth_source_ldaps/{{ _katello_ldap_id }}/test"
+    method: PUT
+    # Foreman answers any non-GET request without a JSON media type with
+    # 415 Unsupported Media Type, and the uri module only sets the header
+    # when it sends a body, so state it for this action call.
+    headers:
+      Content-Type: application/json
+    user: "{{ katello_admin_username }}"
+    password: "{{ katello_admin_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ katello_verify_validate_certs | bool }}"
+    cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
+  register: _katello_ldap_test
+  failed_when: >-
+    (_katello_ldap_test.status | default(500)) != 200
+    or not (_katello_ldap_test.json.success | default(false))
+  no_log: true

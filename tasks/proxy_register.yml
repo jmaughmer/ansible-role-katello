@@ -18,16 +18,38 @@
     - katello_verify | bool
     - not ansible_check_mode
   block:
-    - name: Look up the smart proxy
-      ansible.builtin.uri:
-        url: "https://{{ katello_proxy_server_fqdn }}/api/v2/smart_proxies?search=name%3D%22{{ _katello_proxy_fqdn | urlencode }}%22"
-        user: "{{ katello_admin_username }}"
-        password: "{{ katello_admin_password }}"
-        force_basic_auth: true
-        validate_certs: "{{ katello_verify_validate_certs | bool }}"
-        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
-      register: _katello_proxy_lookup
-      no_log: true
+    - name: Look up the smart proxy with retries
+      block:
+        - name: Look up the smart proxy
+          ansible.builtin.uri:
+            url: "https://{{ katello_proxy_server_fqdn }}/api/v2/smart_proxies?search=name%3D%22{{ _katello_proxy_fqdn | urlencode }}%22"
+            user: "{{ katello_admin_username }}"
+            password: "{{ katello_admin_password }}"
+            force_basic_auth: true
+            validate_certs: "{{ katello_verify_validate_certs | bool }}"
+            cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
+          register: _katello_proxy_lookup
+          until:
+            - _katello_proxy_lookup.status == 200
+            - _katello_proxy_lookup.json.results | default([]) | length > 0
+          retries: "{{ katello_verify_retries }}"
+          delay: "{{ katello_verify_delay }}"
+          no_log: true
+
+        - name: Assert the smart proxy lookup returned a result
+          ansible.builtin.assert:
+            that:
+              - _katello_proxy_lookup.json.results | default([]) | length > 0
+            fail_msg: >-
+              The Katello API returned no smart proxy named '{{ _katello_proxy_fqdn }}'.
+          no_log: true
+      rescue:
+        - name: Report smart proxy registration lookup failure
+          ansible.builtin.fail:
+            msg: >-
+              Smart proxy '{{ _katello_proxy_fqdn }}' did not appear in the Katello
+              API after {{ katello_verify_retries }} attempts. Check proxy registration
+              and API consistency before refreshing its features.
 
     - name: Refresh the smart proxy features
       ansible.builtin.uri:

@@ -170,39 +170,8 @@
     - katello_ldap_test_connection | bool
     - not ansible_check_mode
   block:
-    - name: Look up LDAP auth source IDs
-      ansible.builtin.uri:
-        url: "https://{{ katello_hostname }}/api/v2/auth_source_ldaps?per_page=all"
-        user: "{{ katello_admin_username }}"
-        password: "{{ katello_admin_password }}"
-        force_basic_auth: true
-        validate_certs: "{{ katello_verify_validate_certs | bool }}"
-        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
-      register: _katello_ldap_list
-      no_log: true
-
     - name: Test each LDAP auth source
-      ansible.builtin.uri:
-        url: "https://{{ katello_hostname }}/api/v2/auth_source_ldaps/{{ _katello_ldap_id }}/test"
-        method: PUT
-        # Foreman answers any non-GET request without a JSON media type with
-        # 415 Unsupported Media Type, and the uri module only sets the header
-        # when it sends a body, so state it for this action call.
-        headers:
-          Content-Type: application/json
-        user: "{{ katello_admin_username }}"
-        password: "{{ katello_admin_password }}"
-        force_basic_auth: true
-        validate_certs: "{{ katello_verify_validate_certs | bool }}"
-        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
-      vars:
-        _katello_ldap_id: >-
-          {{ (_katello_ldap_list.json.results | selectattr('name', 'equalto', item.name) | first).id }}
-      register: _katello_ldap_test
-      failed_when: >-
-        _katello_ldap_test.status != 200
-        or not (_katello_ldap_test.json.success | default(false))
-      loop: "{{ _katello_ldap_sources_public | rejectattr('state', 'equalto', 'absent') }}"
+      ansible.builtin.include_tasks: ldap_test.yml
+      loop: "{{ _katello_ldap_sources_public | rejectattr('state', 'equalto', 'absent') | list }}"
       loop_control:
         label: "{{ item.name }}"
-      no_log: true
