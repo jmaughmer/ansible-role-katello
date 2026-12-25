@@ -54,14 +54,16 @@ driver:
 platforms:
   - name: katello-default-server
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_0:-9311}
+    # Required: there is deliberately no VMID fallback.
+    newid: ${LAB_VMID_0}
     groups: [katello_server]
     memory: 20480
     cores: 4
 
   - name: katello-default-proxy
     template_name: ${LAB_TEMPLATE:-template-alma9}
-    newid: ${LAB_VMID_1:-9312}
+    # Required: there is deliberately no VMID fallback.
+    newid: ${LAB_VMID_1}
     groups: [katello_proxy]
     memory: 12288
     cores: 4
@@ -111,12 +113,12 @@ verifier:
   name: ansible
 
 scenario:
+  # Only mlab may manage ephemeral VMs. Do not add destroy actions here:
+  # a raw driver invocation must never destroy a pre-existing VM.
   test_sequence:
-    - destroy
     - syntax
     - create
     - prepare
     - converge
     - idempotence
     - verify
-    - destroy
