@@ -125,7 +125,7 @@ hardware.
 | `katello_manage_rhel_repos` | `true` | Turn off if RHEL content comes from elsewhere. |
 | `katello_upgrade_packages` | `false` | Upgrade only the explicit package allowlist; never a full-host upgrade. |
 | `katello_upgrade_package_allowlist` | `[]` | Packages approved for upgrade; required when upgrades are enabled. |
-| `katello_manage_firewall` | `true` | |
+| `katello_manage_firewall` | `true` | Add required firewalld rules; stale rules are not purged. |
 | `katello_firewall_extra_services` | `[]` | e.g. `dns`, `dhcp`, `tftp`, `puppetmaster`, `mqtt` |
 | `katello_*_rpm` | upstream URLs | Point at a mirror if needed. |
 | `katello_run_installer` | `true` | `false` only prepares the host. |
@@ -135,6 +135,16 @@ hardware.
 Every variable is listed in
 [`defaults/main.yml`](defaults/main.yml) and
 validated by [`meta/argument_specs.yml`](meta/argument_specs.yml).
+
+### Firewall and trust ownership
+
+Firewall management is explicitly **additive**. Enabling required or extra
+services/ports never removes an omitted rule, including when an extra list
+becomes empty; an administrator must deliberately remove stale rules without
+disturbing unrelated rules. Katello does not manage fapolicyd trust files or
+trust state. There is therefore no role-owned trust file to remove on disable
+or rename; a manually managed trust entry must be removed by its owner and
+fapolicyd reloaded without touching unrelated entries.
 
 ## Performance tuning
 

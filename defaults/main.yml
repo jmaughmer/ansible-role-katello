@@ -72,10 +72,13 @@ katello_rhel_repos:
 katello_upgrade_packages: false
 katello_upgrade_package_allowlist: []
 
-# Firewall
+# Firewall management is intentionally additive: required and extra rules are
+# enabled, but rules omitted from a later list are not purged. Katello does not
+# manage fapolicyd trust files or trust state.
 katello_manage_firewall: true
 # Extra firewalld services/ports, for example dns, dhcp, tftp, puppetmaster
-# or mqtt (pull-based remote execution).
+# or mqtt (pull-based remote execution). Removing an entry here does not remove
+# its existing firewalld rule; remove that rule deliberately if desired.
 katello_firewall_extra_services: []
 katello_firewall_extra_ports: []
 

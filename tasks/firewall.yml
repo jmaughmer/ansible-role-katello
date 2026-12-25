@@ -1,4 +1,7 @@
 ---
+# Additive by design: never purge or disable rules omitted from the desired
+# lists, so unrelated administrator rules survive. Katello has no fapolicyd
+# trust-file management or trust state to reconcile.
 - name: Install firewalld
   ansible.builtin.dnf:
     name: firewalld

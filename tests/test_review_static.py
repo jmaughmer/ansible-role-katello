@@ -152,6 +152,35 @@ class X02DnsPreparationTests(unittest.TestCase):
                 self.assertEqual(result.returncode, expected_rc, (topology, result.stderr))
 
 
+class X09FirewallPolicyTests(unittest.TestCase):
+    def test_firewall_is_additive_and_trust_is_not_role_owned(self):
+        tasks = load_yaml("tasks/firewall.yml")
+        firewalld_tasks = [task for task in tasks if "ansible.posix.firewalld" in task]
+        self.assertEqual(len(firewalld_tasks), 2)
+        for task in firewalld_tasks:
+            self.assertEqual(task["ansible.posix.firewalld"]["state"], "enabled")
+        text = (ROOT / "tasks/firewall.yml").read_text(encoding="utf-8")
+        self.assertIn("Additive by design", text)
+        self.assertNotIn("state: disabled", text)
+        self.assertNotIn("state: absent", text)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
+        self.assertIn("explicitly **additive**", readme)
+        self.assertIn("does not manage fapolicyd trust files", readme)
+        self.assertIn("no role-owned trust file", readme)
+
+    def test_empty_extra_lists_do_not_create_disable_operations(self):
+        tasks = load_yaml("tasks/firewall.yml")
+        ports = next(task for task in tasks if task["name"] == "Open firewall ports")
+        self.assertIn("katello_firewall_extra_ports", ports["loop"])
+        self.assertNotIn("disabled", str(ports).lower())
+        self.assertNotIn("absent", str(ports).lower())
+        all_tasks = "\n".join(
+            path.read_text(encoding="utf-8") for path in (ROOT / "tasks").glob("*.yml")
+        )
+        self.assertNotIn("fapolicyd_refresh", all_tasks)
+        self.assertNotIn("fapolicyd:", all_tasks)
+
+
 class KT02ForemanctlOwnershipTests(unittest.TestCase):
     @staticmethod
     def stale_entries(kept, desired, owned):

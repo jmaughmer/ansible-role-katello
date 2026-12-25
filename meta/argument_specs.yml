@@ -107,17 +107,17 @@ argument_specs:
       katello_manage_firewall:
         type: bool
         default: true
-        description: Open the required ports with firewalld.
+        description: Additively open required ports with firewalld; do not purge stale rules.
       katello_firewall_extra_services:
         type: list
         elements: str
         default: []
-        description: Extra firewalld services to open.
+        description: Extra firewalld services to add; omitted services are not disabled.
       katello_firewall_extra_ports:
         type: list
         elements: str
         default: []
-        description: Extra ports to open, such as 1883/tcp.
+        description: Extra ports to add, such as 1883/tcp; omitted ports are not disabled.
       katello_run_installer:
         type: bool
         default: true
