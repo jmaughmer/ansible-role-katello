@@ -394,5 +394,6 @@ katello_subscription_manifests: []
 #     all_repositories: true
 katello_redhat_repositories: []
 
-# Hide the installer command (it contains the admin password) from logs.
+# Deprecated compatibility setting. Secret-bearing tasks always use no_log;
+# setting this to false must never expose admin, LDAP, user, or OAuth secrets.
 katello_no_log: true

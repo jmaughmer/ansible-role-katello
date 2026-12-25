@@ -46,7 +46,7 @@
   loop: "{{ katello_users }}"
   loop_control:
     label: "{{ item.login }}"
-  no_log: "{{ katello_no_log | bool }}"
+  no_log: true
 
 # Groups are applied in passes so a group can contain groups defined later in
 # the list: create them with users and roles, then nest them, then link LDAP

@@ -78,5 +78,27 @@ class KT03APITLSTests(unittest.TestCase):
         self.assertIn("Install the Katello server CA for proxy API verification", proxy_bundle)
 
 
+class KT04SecretMaskingTests(unittest.TestCase):
+    def test_secret_bearing_tasks_do_not_use_the_legacy_switch(self):
+        for relative_path in (
+            "tasks/install_args.yml",
+            "tasks/install.yml",
+            "tasks/ldap.yml",
+            "tasks/users.yml",
+        ):
+            text = (ROOT / relative_path).read_text(encoding="utf-8")
+            self.assertNotIn('no_log: "{{ katello_no_log', text, relative_path)
+            self.assertIn("no_log: true", text, relative_path)
+        for task in load_yaml("tasks/install_args.yml"):
+            if (
+                task["name"].startswith("Build the")
+                and "_katello_install_secret_args"
+                in task["ansible.builtin.set_fact"]
+            ):
+                self.assertIs(task["no_log"], True, task["name"])
+        molecule = (ROOT / "molecule/default/molecule.yml").read_text(encoding="utf-8")
+        self.assertNotIn("katello_no_log: false", molecule)
+
+
 if __name__ == "__main__":
     unittest.main()

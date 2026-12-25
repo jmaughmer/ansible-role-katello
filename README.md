@@ -78,12 +78,15 @@ ansible-vault create group_vars/all/vault.yml   # vault_katello_admin_password: 
 ansible-playbook examples/site.yml --ask-vault-pass
 ```
 
-`katello_admin_password` rides in the installer's command line for the
-duration of the first run, so any local user on the target host can read it
-from the process table while the async install runs — `no_log` hides it from
-Ansible's own output, but both upstream CLIs take the password as a flag, so
-this is an upstream limitation. Avoid concurrent logins to the host during
-installation.
+Secret-bearing tasks always use `no_log: true`; the legacy
+`katello_no_log: false` setting does not disable masking for admin, LDAP,
+user, or OAuth credentials. `katello_admin_password` and proxy OAuth secrets
+still ride in the installer's command-line arguments for the duration of the
+run, so a local process-table reader may see them while the async install is
+active. Both upstream CLIs currently take these values as flags; the role does
+not assume an unsupported file/stdin mechanism. Avoid concurrent logins to the
+host during installation and use host access controls to limit process-table
+visibility.
 
 The role needs ansible-core 2.16 or later, the first release that supports
 Python 3.12, which EL10 runs.

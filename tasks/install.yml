@@ -33,7 +33,9 @@
     LC_ALL: en_US.UTF-8
   async: "{{ katello_install_timeout }}"
   poll: 30
-  no_log: "{{ katello_no_log | bool }}"
+  # The argv contains the initial admin or OAuth secret, regardless of the
+  # legacy katello_no_log setting.
+  no_log: true
   changed_when: true
   when: _katello_install_needed | bool
 

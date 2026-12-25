@@ -59,7 +59,7 @@
     _katello_install_secret_args:
       - --foreman-initial-admin-password
       - "{{ katello_admin_password }}"
-  no_log: "{{ katello_no_log | bool }}"
+  no_log: true
   when:
     - katello_deployment == 'server'
     - katello_install_method == 'installer'
@@ -84,7 +84,7 @@
     _katello_install_secret_args:
       - --initial-admin-password
       - "{{ katello_admin_password }}"
-  no_log: "{{ katello_no_log | bool }}"
+  no_log: true
   when:
     - katello_deployment == 'server'
     - katello_install_method == 'foremanctl'
@@ -105,7 +105,7 @@
       - "{{ _katello_proxy_oauth_key }}"
       - --foreman-proxy-oauth-consumer-secret
       - "{{ _katello_proxy_oauth_secret }}"
-  no_log: "{{ katello_no_log | bool }}"
+  no_log: true
   when:
     - katello_deployment == 'proxy'
     - katello_install_method == 'installer'
@@ -121,7 +121,7 @@
          + katello_foremanctl_extra_args }}
     _katello_install_initial_args: []
     _katello_install_secret_args: []
-  no_log: "{{ katello_no_log | bool }}"
+  no_log: true
   when:
     - katello_deployment == 'proxy'
     - katello_install_method == 'foremanctl'

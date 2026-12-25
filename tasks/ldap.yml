@@ -113,7 +113,7 @@
       loop: "{{ _katello_ldap_sources }}"
       loop_control:
         label: "{{ item.name }}"
-      no_log: "{{ katello_no_log | bool }}"
+      no_log: true
 
     - name: Create Foreman user groups for LDAP groups
       theforeman.foreman.usergroup:
