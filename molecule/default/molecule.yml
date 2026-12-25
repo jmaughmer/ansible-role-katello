@@ -1,6 +1,6 @@
 ---
 # Tests run on the Proxmox test lab: two real KVM VMs cloned from the lab
-# fleet onto the isolated labnet network (EL9, SELinux enforcing, firewalld
+# fleet onto the isolated VLAN 10 labnet network (EL9, SELinux enforcing, firewalld
 # running), the only setup that can carry a real Katello install:
 #   katello-default-server  the Katello server (20 GB RAM, 4 cores, a 4 GB
 #                           swap file from prepare.yml) — foreman-installer
@@ -9,7 +9,7 @@
 #                           the server over its content-delivery certificate
 # The pre-flight checks are enforced: prepare.yml names each VM after its
 # FQDN and seeds /etc/hosts with both names and addresses, which is what
-# getent-based forward and reverse DNS resolution needs on the lab network
+# getent-based forward and reverse DNS resolution needs on the VLAN 10 lab network
 # (its DHCP names are not registered). Every address the playbooks need
 # comes from gathered facts. All Proxmox connection details live in the
 # driver's secrets file on the control machine, not here.

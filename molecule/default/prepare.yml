@@ -2,9 +2,9 @@
 # Runs once, after the VMs are created, to bring bare lab clones up to what
 # a real Katello install needs:
 #   - play 1 gets the boxes ansible-ready: the lab templates self-configure
-#     labnet DNS since 2026-11-13, but the resolv.conf task cures a DHCP
-#     hiccup and the dnf priming keeps a boot-time DNS stall from killing
-#     the first metadata fetch (Curl error 6);
+#     VLAN 10 labnet DNS since 2026-11-13, but the resolv.conf task verifies
+#     each DHCP resolver with getent, and dnf priming is guarded to dnf hosts
+#     so a boot-time DNS stall cannot kill the first metadata fetch (Curl error 6);
 #   - play 2 installs the tools the role's facts rely on and builds the swap
 #     file the pre-flight checks demand (the templates carry none);
 #   - play 3 names each VM after the FQDN the installer installs under and
@@ -20,6 +20,13 @@
   tasks:
     - name: Wait for SSH to be up after first boot
       ansible.builtin.wait_for_connection:
+
+    # mlab/driver must enforce this before create as well. This read-only guard
+    # stops all later DNS/package preparation if the topology is not one NIC on
+    # VLAN 10.
+    - name: Assert the lab has one NIC on VLAN 10
+      ansible.builtin.script: vlan10_assert.sh
+      changed_when: false
 
     # The lab templates enable cloud-init's package_update_upgrade_install, so a
     # fresh clone spends its first minutes running `dnf -y upgrade`. dnf takes its
@@ -43,34 +50,46 @@
         exit 1
       changed_when: false
 
-    # The AlmaLinux cloud templates were first booted on the LAN, so they can
-    # carry a stale /etc/resolv.conf that EL9's cloud images never update
-    # (NM dns=none; cloud-init owns the file). Rewrite it from the lease.
-    - name: Point resolv.conf at the labnet DNS from DHCP
-      ansible.builtin.raw: |
-        gw=$(ip -4 route | awk '/default via/ {print $3; exit}')
-        test -n "$gw"
-        dns=""
-        for d in $(nmcli -t -f IP4.DNS device show eth0 | cut -d: -f2); do
-          [ "$d" = "$gw" ] && dns=$d
-        done
-        printf 'nameserver %s\n' "${dns:-$gw}" > /etc/resolv.conf
+    # The AlmaLinux cloud templates can carry a stale /etc/resolv.conf.
+    # Detect the default interface, try each DHCP-provided resolver, and use
+    # the gateway only if getent proves that it is a working resolver too.
+    # A failed candidate list restores the original file and fails closed.
+    - name: Point resolv.conf at a verified DHCP resolver
+      ansible.builtin.script: dns_prepare.sh
       changed_when: true
 
     # Labnet DNS can hiccup while several VMs boot at once, which used to
     # kill a first dnf call (Curl error 6). Prime name and metadata here with
     # bounded retries; the role's dnf then finds fresh metadata.
     - name: Prime DNS and dnf metadata
-      ansible.builtin.raw: >-
-        /bin/sh -c "for i in 1 2 3 4 5; do
-        if getent hosts mirrors.almalinux.org && dnf -y -q makecache;
-        then exit 0; fi; sleep 10; done; exit 1"
+      ansible.builtin.raw: |
+        /bin/sh -c '
+          if ! command -v dnf >/dev/null 2>&1; then
+            echo "Katello preparation requires dnf on EL hosts" >&2
+            exit 1
+          fi
+          for i in 1 2 3 4 5; do
+            if getent hosts mirrors.almalinux.org && dnf -y -q makecache; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+        '
       changed_when: false
 
 - name: Install the tools and build the swap file
   hosts: all
-  gather_facts: false
+  gather_facts: true
   tasks:
+    - name: Assert the EL package-manager preparation path
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.pkg_mgr == 'dnf'
+        fail_msg: >-
+          Katello preparation supports EL hosts with dnf; refusing to run the
+          dnf-specific priming or tool installation on another package manager.
+
     - name: Install tools the role and its facts rely on
       ansible.builtin.dnf:
         name:
@@ -78,6 +97,7 @@
           - iproute
           - procps-ng
         state: present
+      when: ansible_facts.pkg_mgr == 'dnf'
 
     # The pre-flight checks require at least 3900 MB of swap; the templates
     # ship none. A plain swap file on the VM's own root filesystem.

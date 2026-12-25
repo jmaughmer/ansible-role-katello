@@ -547,7 +547,7 @@ katello_usergroups:
 ## Testing
 
 [`molecule/default/`](molecule/default/) runs the role for real on the Proxmox test lab: two
-VMs cloned from the lab's fleet onto its isolated labnet network — `katello-default-server`
+VMs cloned from the lab's fleet onto its isolated VLAN 10 labnet network — `katello-default-server`
 (20 GB RAM, 4 cores, a swap file) and `katello-default-proxy` (12 GB RAM, 4 cores), both
 AlmaLinux 9, SELinux enforcing. [`prepare.yml`](molecule/default/prepare.yml)
 gets the boxes dnf-ready, builds the 4 GB swap file, sets each VM's hostname to its FQDN and

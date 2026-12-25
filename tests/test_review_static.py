@@ -41,6 +41,117 @@ class X01RawRunProhibitionTests(unittest.TestCase):
         self.assertNotIn("${LAB_VMID_1:-", scenario)
 
 
+class X02DnsPreparationTests(unittest.TestCase):
+    def test_dns_script_verifies_dhcp_and_gateway_candidates(self):
+        tasks = load_yaml("molecule/default/prepare.yml")
+        dns_task = next(
+            task for task in tasks[0]["tasks"]
+            if task["name"] == "Point resolv.conf at a verified DHCP resolver"
+        )
+        self.assertEqual(dns_task["ansible.builtin.script"], "dns_prepare.sh")
+        script = (ROOT / "molecule/default/dns_prepare.sh").read_text(encoding="utf-8")
+        self.assertIn('device show "$iface"', script)
+        self.assertIn("getent hosts mirrors.almalinux.org", script)
+        self.assertIn("for d in $candidates $gw", script)
+        self.assertIn("trap restore 0", script)
+        self.assertNotIn("${dns:-$gw}", script)
+        self.assertNotIn("device show eth0", script)
+        self.assertIn("ansible_facts.pkg_mgr == 'dnf'", str(tasks[1]))
+        vlan_task = next(
+            task for task in tasks[0]["tasks"]
+            if task["name"] == "Assert the lab has one NIC on VLAN 10"
+        )
+        self.assertEqual(vlan_task["ansible.builtin.script"], "vlan10_assert.sh")
+        vlan_script = (ROOT / "molecule/default/vlan10_assert.sh").read_text(encoding="utf-8")
+        self.assertIn("count", vlan_script)
+        self.assertIn("id 10", vlan_script)
+
+    def run_mocked_dns(self, working_resolver):
+        import os
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            resolv_conf = root / "resolv.conf"
+            resolv_conf.write_text("nameserver 192.0.2.1\n", encoding="utf-8")
+            mock_bin = root / "bin"
+            mock_bin.mkdir()
+            commands = {
+                "ip": "#!/bin/sh\necho 'default via 10.0.0.1 dev ens9'\n",
+                "nmcli": "#!/bin/sh\nprintf 'IP4.DNS:10.0.0.2:\\nIP4.DNS:10.0.0.3:\\n'\n",
+                "getent": (
+                    "#!/bin/sh\n"
+                    "dns=$(awk '/^nameserver /{print $2; exit}' \"$RESOLV_CONF\")\n"
+                    "[ \"$dns\" = \"$MOCK_WORKING_DNS\" ]\n"
+                ),
+            }
+            for name, content in commands.items():
+                path = mock_bin / name
+                path.write_text(content, encoding="utf-8")
+                path.chmod(0o755)
+            environment = os.environ.copy()
+            environment.update({
+                "PATH": f"{mock_bin}:{environment['PATH']}",
+                "RESOLV_CONF": str(resolv_conf),
+                "MOCK_WORKING_DNS": working_resolver,
+            })
+            result = subprocess.run(
+                ["/bin/sh", str(ROOT / "molecule/default/dns_prepare.sh")],
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            return result, resolv_conf.read_text(encoding="utf-8")
+
+    def test_mocked_dns_selection_and_dead_gateway_fallback(self):
+        for working, expected in (("10.0.0.2", "10.0.0.2"), ("10.0.0.3", "10.0.0.3"), ("10.0.0.1", "10.0.0.1")):
+            result, contents = self.run_mocked_dns(working)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(contents, f"nameserver {expected}\n")
+        result, contents = self.run_mocked_dns("")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(contents, "nameserver 192.0.2.1\n")
+
+    def test_mocked_vlan10_guard_accepts_only_one_vlan10_nic(self):
+        import os
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            mock_bin = Path(temporary_directory) / "bin"
+            mock_bin.mkdir()
+            ip = mock_bin / "ip"
+            ip.write_text(
+                "#!/bin/sh\n"
+                "case \"$1\" in\n"
+                "  -4) echo 'default via 10.0.0.1 dev ens9' ;;\n"
+                "  -o) "
+                "if [ \"$MOCK_TOPO\" = two ]; then "
+                "printf '1: lo: < Loopback >\\n2: ens9: < NIC >\\n3: ens10: < NIC >\\n'; "
+                "else printf '1: lo: < Loopback >\\n2: ens9: < NIC >\\n'; fi ;;\n"
+                "  -details) "
+                "if [ \"$MOCK_TOPO\" = wrong ]; then id=20; else id=10; fi; "
+                "printf '2: ens9: < NIC > vlan protocol 802.1Q id %s\\n' \"$id\" ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            ip.chmod(0o755)
+            environment = os.environ.copy()
+            environment["PATH"] = f"{mock_bin}:{environment['PATH']}"
+            for topology, expected_rc in (("good", 0), ("two", 1), ("wrong", 1)):
+                environment["MOCK_TOPO"] = topology
+                result = subprocess.run(
+                    ["/bin/sh", str(ROOT / "molecule/default/vlan10_assert.sh")],
+                    env=environment,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, expected_rc, (topology, result.stderr))
+
+
 class KT02ForemanctlOwnershipTests(unittest.TestCase):
     @staticmethod
     def stale_entries(kept, desired, owned):
