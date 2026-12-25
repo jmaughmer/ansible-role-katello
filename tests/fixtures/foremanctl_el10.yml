@@ -1,0 +1,35 @@
+---
+# Mocked EL10 foremanctl argument scenario. This includes only set_fact and
+# assert tasks; it never invokes foremanctl, a package manager, or an API.
+- name: Mock the EL10 foremanctl argument matrix
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    katello_deployment: server
+    katello_install_method: foremanctl
+    _katello_ssl_foremanctl_args: [--certificate-source, default]
+    _katello_foremanctl_features: [remote-execution, katello]
+    katello_foremanctl_server_aliases: [katello.example.test]
+    _katello_tuning_args: [--tuning, default]
+    _katello_tuning_foremanctl_args: [--foreman-puma-workers, "2"]
+    katello_foremanctl_extra_args: [--example-option]
+    katello_initial_organization: Example Organization
+    katello_initial_location: Example Location
+    katello_admin_username: admin
+    katello_admin_password: mock-password
+  tasks:
+    - name: Include the production foremanctl argument builder
+      ansible.builtin.include_tasks: ../../tasks/install_args_foremanctl.yml
+
+    - name: Assert the EL10 foremanctl argv matrix
+      ansible.builtin.assert:
+        that:
+          - "_katello_install_args[0:2] == ['foremanctl', 'deploy']"
+          - "'--add-feature=remote-execution' in _katello_install_args"
+          - "'--add-feature=katello' in _katello_install_args"
+          - "'--server-alias=katello.example.test' in _katello_install_args"
+          - "'--foreman-puma-workers' in _katello_install_args"
+          - "(_katello_install_args | select('match', '^--add-feature=') | list | length) == 2"
+          - "_katello_install_secret_args == ['--initial-admin-password', 'mock-password']"
+      no_log: true

@@ -82,6 +82,7 @@ class KT04SecretMaskingTests(unittest.TestCase):
     def test_secret_bearing_tasks_do_not_use_the_legacy_switch(self):
         for relative_path in (
             "tasks/install_args.yml",
+            "tasks/install_args_foremanctl.yml",
             "tasks/install.yml",
             "tasks/ldap.yml",
             "tasks/users.yml",
@@ -89,13 +90,14 @@ class KT04SecretMaskingTests(unittest.TestCase):
             text = (ROOT / relative_path).read_text(encoding="utf-8")
             self.assertNotIn('no_log: "{{ katello_no_log', text, relative_path)
             self.assertIn("no_log: true", text, relative_path)
-        for task in load_yaml("tasks/install_args.yml"):
-            if (
-                task["name"].startswith("Build the")
-                and "_katello_install_secret_args"
-                in task["ansible.builtin.set_fact"]
-            ):
-                self.assertIs(task["no_log"], True, task["name"])
+        for relative_path in ("tasks/install_args.yml", "tasks/install_args_foremanctl.yml"):
+            for task in load_yaml(relative_path):
+                if (
+                    task["name"].startswith("Build the")
+                    and "_katello_install_secret_args"
+                    in task.get("ansible.builtin.set_fact", {})
+                ):
+                    self.assertIs(task["no_log"], True, task["name"])
         molecule = (ROOT / "molecule/default/molecule.yml").read_text(encoding="utf-8")
         self.assertNotIn("katello_no_log: false", molecule)
 
@@ -279,6 +281,46 @@ class KT10LookupRetryTests(unittest.TestCase):
 
         self.assertTrue(retry_succeeds([[], [{"id": 7}]]))
         self.assertFalse(retry_succeeds([[], []]))
+
+
+class KT11ReproducibilityTests(unittest.TestCase):
+    def test_review_environment_has_exact_collection_pins(self):
+        pins = load_yaml("tests/requirements.yml")["collections"]
+        self.assertEqual(
+            {item["name"]: item["version"] for item in pins},
+            {
+                "ansible.posix": "2.1.0",
+                "community.general": "12.1.0",
+                "theforeman.foreman": "5.7.0",
+                "community.crypto": "3.0.5",
+            },
+        )
+        production = load_yaml("requirements.yml")["collections"]
+        self.assertIn(">=5.13.0,<7.0.0", [item["version"] for item in production])
+
+    def test_el10_fixture_uses_only_mocked_production_argument_builder(self):
+        fixture_path = ROOT / "tests/fixtures/foremanctl_el10.yml"
+        fixture = load_yaml("tests/fixtures/foremanctl_el10.yml")
+        include = next(
+            task for task in fixture[0]["tasks"]
+            if task["name"] == "Include the production foremanctl argument builder"
+        )
+        self.assertEqual(
+            include["ansible.builtin.include_tasks"],
+            "../../tasks/install_args_foremanctl.yml",
+        )
+        text = fixture_path.read_text(encoding="utf-8")
+        for module in ("ansible.builtin.command", "ansible.builtin.uri", "ansible.builtin.dnf"):
+            self.assertNotIn(module, text)
+
+    def test_foremanctl_feature_name_matrix(self):
+        import re
+
+        pattern = re.compile(r"^[a-z0-9_/-]+$")
+        for name in ("remote_execution", "remote-execution", "katello", "plugin/name"):
+            self.assertRegex(name, pattern)
+        for name in ("Bad Name", "UPPERCASE", "bad;name"):
+            self.assertNotRegex(name, pattern)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+---
+# Exact review/mock environment pins, recorded from the installed collection
+# MANIFEST files. This is not a replacement for the supported ranges in
+# ../requirements.yml and is not evidence of a live EL10 installation.
+collections:
+  - name: ansible.posix
+    version: "2.1.0"
+  - name: community.general
+    version: "12.1.0"
+  - name: theforeman.foreman
+    version: "5.7.0"
+  - name: community.crypto
+    version: "3.0.5"

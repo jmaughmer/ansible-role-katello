@@ -1,0 +1,25 @@
+---
+- name: Build the foremanctl arguments for a server
+  ansible.builtin.set_fact:
+    _katello_install_args: >-
+      {{ ['foremanctl', 'deploy']
+         + _katello_ssl_foremanctl_args
+         + (_katello_foremanctl_features | map('regex_replace', '^', '--add-feature=') | list)
+         + (katello_foremanctl_server_aliases | map('regex_replace', '^', '--server-alias=') | list)
+         + _katello_tuning_args
+         + _katello_tuning_foremanctl_args
+         + katello_foremanctl_extra_args }}
+    _katello_install_initial_args:
+      - --initial-organization
+      - "{{ katello_initial_organization }}"
+      - --initial-location
+      - "{{ katello_initial_location }}"
+      - --initial-admin-username
+      - "{{ katello_admin_username }}"
+    _katello_install_secret_args:
+      - --initial-admin-password
+      - "{{ katello_admin_password }}"
+  no_log: true
+  when:
+    - katello_deployment == 'server'
+    - katello_install_method == 'foremanctl'

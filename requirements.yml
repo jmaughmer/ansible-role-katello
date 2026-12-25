@@ -1,4 +1,6 @@
 ---
+# Supported ranges remain here. Exact versions inspected for the static/mocked
+# review environment are recorded separately in tests/requirements.yml.
 collections:
   - name: ansible.posix
     version: ">=1.5.0"
