@@ -1,0 +1,115 @@
+---
+- name: Test Katello assertion rejection locally
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    ansible_facts:
+      distribution: AlmaLinux
+      distribution_major_version: "9"
+      architecture: x86_64
+    katello_admin_password: local-test-password
+    katello_hostname: katello.example.test
+    katello_install_method: installer
+    katello_deployment: server
+    katello_ssl_mode: default
+    katello_run_installer: true
+    katello_tuning: ""
+    katello_custom_hiera: {}
+    katello_ldap_auth_sources: []
+    katello_organizations: []
+    katello_locations: []
+    katello_content_credentials: []
+    katello_products: []
+    katello_subscription_manifests: []
+    katello_redhat_repositories: []
+    katello_users: []
+    katello_usergroups: []
+  tasks:
+    - name: Set the role's fixed validation constants
+      ansible.builtin.set_fact:
+        _katello_supported_distributions: [RedHat, AlmaLinux]
+        _katello_el: "9"
+        _katello_methods_by_el:
+          "9": [installer]
+          "10": [foremanctl]
+        _katello_supported_methods: [installer, foremanctl]
+        _katello_supported_deployments: [server, proxy]
+        _katello_ssl_modes: [default, custom, selfsigned]
+        _katello_ldap_server_types: [active_directory, free_ipa, posix]
+        _katello_ldap_attribute_keys: [login, firstname, lastname, mail, photo]
+        _katello_states: [present, absent]
+        _katello_content_credential_types: [gpg_key, cert]
+        _katello_manifest_states: [present, refreshed, absent]
+        _katello_repository_content_types: [deb, docker, file, ostree, yum, ansible_collection, python]
+        _katello_repository_set_states: [enabled, disabled]
+        _katello_tuning_profile_order: [default, medium, large, extra-large, extra-extra-large]
+
+    - name: Reject invalid LDAP auth source
+      block:
+        - name: Include assertions with invalid LDAP source
+          ansible.builtin.include_tasks: ../tasks/assert.yml
+          vars:
+            katello_ldap_auth_sources:
+              - name: Missing required fields
+        - name: Fail if invalid LDAP source was accepted
+          ansible.builtin.fail:
+            msg: "UNEXPECTED_PASS: invalid LDAP source"
+      rescue:
+        - name: Confirm invalid LDAP source failed assertions
+          ansible.builtin.assert:
+            that:
+              - "'UNEXPECTED_PASS' not in (ansible_failed_result.msg | default(''))"
+            quiet: true
+
+    - name: Reject missing admin password
+      block:
+        - name: Include assertions with empty admin password
+          ansible.builtin.include_tasks: ../tasks/assert.yml
+          vars:
+            katello_admin_password: ""
+        - name: Fail if empty admin password was accepted
+          ansible.builtin.fail:
+            msg: "UNEXPECTED_PASS: missing admin password"
+      rescue:
+        - name: Confirm empty admin password failed assertions
+          ansible.builtin.assert:
+            that:
+              - "'UNEXPECTED_PASS' not in (ansible_failed_result.msg | default(''))"
+            quiet: true
+
+    - name: Reject invalid SSL mode
+      block:
+        - name: Include assertions with invalid SSL mode
+          ansible.builtin.include_tasks: ../tasks/assert.yml
+          vars:
+            katello_ssl_mode: invalid
+        - name: Fail if invalid SSL mode was accepted
+          ansible.builtin.fail:
+            msg: "UNEXPECTED_PASS: invalid SSL mode"
+      rescue:
+        - name: Confirm invalid SSL mode failed assertions
+          ansible.builtin.assert:
+            that:
+              - "'UNEXPECTED_PASS' not in (ansible_failed_result.msg | default(''))"
+            quiet: true
+
+    - name: Reject proxy tuning conflict
+      block:
+        - name: Include assertions with proxy tuning set
+          ansible.builtin.include_tasks: ../tasks/assert.yml
+          vars:
+            katello_deployment: proxy
+            katello_tuning: default
+            katello_run_installer: false
+        - name: Fail if proxy tuning conflict was accepted
+          ansible.builtin.fail:
+            msg: "UNEXPECTED_PASS: proxy tuning conflict"
+      rescue:
+        - name: Confirm proxy tuning conflict failed assertions
+          ansible.builtin.assert:
+            that:
+              - "'UNEXPECTED_PASS' not in (ansible_failed_result.msg | default(''))"
+            quiet: true

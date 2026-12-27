@@ -602,9 +602,14 @@ machine's config files; hosts, tokens and subnets never leave it. The Test Lab p
 ```
 
 `LAB_VMID_0/1` are required by the scenario and have no fallback. mlab supplies them from its
-claimed band and owns VM cleanup. A full approved run took about 20 minutes on the lab's
-hardware: roughly 4 minutes to clone the two VMs, 3 minutes to prepare them, 10 minutes for the
-converges (the real installers included), 2 for the idempotence re-run and 1 for verify.
+claimed 9400–9499 band and owns VM cleanup. The other driver overrides are `LAB_PROXMOX_SECRETS`
+(default `/root/.config/molecule/proxmox-secrets.yml`), `LAB_NODE` (`galactica`), `LAB_SSH_USER`
+(`labadmin`), `LAB_SSH_KEY` (`/root/.ssh/id_ed25519`), `LAB_FULL` (`true`), `LAB_POOL` (`testlab`),
+`LAB_STORAGE` (`galactica-fast`), `LAB_TIMEOUT` (`300` seconds), and `LAB_TEMPLATE`
+(`template-alma9`). For a resumed run, set `MLAB_RESUME=1` so mlab reuses its assigned VMIDs;
+never hand-pick or fall back to an occupied or reused ID. A full approved run took about 20 minutes
+on the lab's hardware: roughly 4 minutes to clone the two VMs, 3 minutes to prepare them, 10 minutes
+for the converges (the real installers included), 2 for the idempotence re-run and 1 for verify.
 
 Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint) and
 [`.ansible-lint`](.ansible-lint)). There is no CI; run the lint from the control machine and use

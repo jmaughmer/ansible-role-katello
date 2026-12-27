@@ -27,6 +27,7 @@
       state: absent entries do not require them.
     quiet: true
   no_log: true
+  diff: false
   loop: "{{ katello_users }}"
   loop_control:
     label: "{{ item.login | default('(no login)') }}"
@@ -72,6 +73,7 @@
   loop_control:
     label: "{{ item.login }}"
   no_log: true
+  diff: false
 
 # Groups are applied in passes so a group can contain groups defined later in
 # the list: create them with users and roles, then nest them, then link LDAP

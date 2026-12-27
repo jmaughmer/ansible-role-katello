@@ -202,6 +202,7 @@
   loop: "{{ katello_products }}"
   loop_control:
     label: "{{ item.name | default('(unnamed)') }}"
+  no_log: true
 
 - name: Assert the repositories are complete
   ansible.builtin.assert:
@@ -216,6 +217,7 @@
   loop: "{{ katello_products | subelements('repositories', skip_missing=true) }}"
   loop_control:
     label: "{{ item.0.name | default('(unnamed)') }}: {{ item.1.name | default('(unnamed)') }}"
+  no_log: true
 
 - name: Assert the subscription manifests are complete
   ansible.builtin.assert:

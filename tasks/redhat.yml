@@ -17,6 +17,8 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
+  diff: false
   loop: "{{ katello_subscription_manifests }}"
   loop_control:
     label: "{{ item.organization | default(katello_initial_organization) }}: {{ item.file | default(item.state) }}"
@@ -47,6 +49,8 @@
       loop: "{{ katello_subscription_manifests }}"
       loop_control:
         label: "{{ item.organization | default(katello_initial_organization) }}: {{ item.state | default('present') }}"
+      no_log: true
+      diff: false
 
     - name: Enable Red Hat repositories
       theforeman.foreman.repository_set:

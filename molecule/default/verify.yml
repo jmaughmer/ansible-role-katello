@@ -6,6 +6,11 @@
 # location under the role-generated CA. Names come from the inventory's
 # katello_hostname values, which prepare.yml made resolvable. The optional
 # LDAP and manifest checks follow their KATELLO_TEST_* environment hooks.
+- name: Gather verification facts
+  hosts: all
+  gather_facts: true
+  tasks: []
+
 - name: Verify the Katello server
   hosts: katello_server
   gather_facts: true
@@ -21,8 +26,15 @@
         cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
       register: _katello_test_ping
 
+    - name: Verify HTTPS through the server IP address
+      ansible.builtin.uri:
+        url: "https://{{ ansible_facts.default_ipv4.address }}/api/v2/ping"
+        validate_certs: "{{ katello_verify_validate_certs | bool }}"
+        cacert: "{{ katello_verify_ca_file | default(omit, true) }}"
+
     - name: Assert Foreman and every Katello service are healthy
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_ping.json.results.foreman.database.active
           - _katello_test_ping.json.results.katello.status == 'ok'
@@ -43,6 +55,7 @@
 
     - name: Assert the initial organization exists
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_orgs.json.subtotal == 1
 
@@ -59,6 +72,7 @@
 
     - name: Assert Katello 5.0 is installed
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_version is version('5.0', '>=')
           - _katello_version is version('5.1', '<')
@@ -74,6 +88,7 @@
 
     - name: Assert the fingerprint exists
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_state.stat.exists
 
@@ -91,6 +106,7 @@
 
     - name: Assert the LDAP auth source exists
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_ldap.json.subtotal == 1
       when: lookup('ansible.builtin.env', 'KATELLO_TEST_LDAP_HOST') | length > 0
@@ -109,6 +125,7 @@
 
     - name: Assert the admin user group exists and is an admin group
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_usergroups.json.subtotal == 1
           - _katello_test_usergroups.json.results[0].admin
@@ -127,6 +144,7 @@
 
     - name: Assert the extra organization exists
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_extra_org.json.subtotal == 1
 
@@ -144,6 +162,7 @@
 
     - name: Assert the extra organization has its label
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_extra_org_detail.json.label == 'molecule_extra_org'
 
@@ -160,6 +179,7 @@
 
     - name: Assert the nested location exists under its parent
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_location.json.subtotal == 1
 
@@ -180,6 +200,7 @@
 
     - name: Assert the GPG key exists and has content
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_gpg.json.subtotal == 1
           - _katello_test_gpg.json.results[0].content_type == 'gpg_key'
@@ -198,6 +219,7 @@
 
     - name: Assert the product exists and uses the GPG key
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_product.json.subtotal == 1
           - _katello_test_product.json.results[0].gpg_key_id == _katello_test_gpg.json.results[0].id
@@ -215,6 +237,7 @@
 
     - name: Assert the repository exists in the product with the right URL
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_repo.json.subtotal == 1
           - _katello_test_repo.json.results[0].product.name == 'Molecule AlmaLinux 9'
@@ -234,6 +257,7 @@
 
     - name: Assert the katello tuned profile is active and THP is off
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_tuned.stdout is search('katello')
           - (_katello_test_thp.content | b64decode) is search('\\[never\\]')
@@ -258,6 +282,7 @@
 
     - name: Assert the recommended Puma threads and Dynflow workers are applied
       ansible.builtin.assert:
+        quiet: true
         that:
           - (_katello_test_puma.content | b64decode) is search('FOREMAN_PUMA_THREADS_MAX=16')
           - _katello_test_dynflow.stdout | int == 3
@@ -290,6 +315,7 @@
 
     - name: Assert the internal user has its details, role, organizations and location
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_user.json.mail == 'molecule.user@example.com'
           - _katello_test_user.json.auth_source_name == 'Internal'
@@ -322,6 +348,7 @@
 
     - name: Assert the admin user exists with admin rights
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_admin_list.json.subtotal == 1
           - _katello_test_admin_list.json.results[0].admin
@@ -372,6 +399,7 @@
 
     - name: Assert group membership, nesting and roles
       ansible.builtin.assert:
+        quiet: true
         that:
           - "'molecule.user' in (_katello_test_help.json.users | map(attribute='login') | list)"
           - "'Viewer' in (_katello_test_help.json.roles | map(attribute='name') | list)"
@@ -392,6 +420,7 @@
 
     - name: Assert the LDAP source is in every organization and the chosen locations
       ansible.builtin.assert:
+        quiet: true
         that:
           - (_katello_test_ldap_detail.json.organizations | map(attribute='name') | sort) is superset(['Molecule Extra Org', 'Molecule Org'])
           - (_katello_test_ldap_detail.json.locations | map(attribute='title') | sort) == ['Molecule Datacenter/Molecule Rack', 'Molecule Location']
@@ -427,6 +456,7 @@
 
     - name: Assert the manifest is imported and the Red Hat repository is enabled
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_org_detail.json.owner_details.upstreamConsumer is defined
           - _katello_test_rhset.json.results | length == 1
@@ -452,6 +482,7 @@
 
     - name: Assert the smart proxy is registered
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_proxies.json.subtotal == 1
 
@@ -468,6 +499,7 @@
 
     - name: Assert it serves content and is in the initial organization and location
       ansible.builtin.assert:
+        quiet: true
         that:
           - "'Pulpcore' in (_katello_test_proxy.json.features | map(attribute='name') | list)"
           - "'Molecule Org' in (_katello_test_proxy.json.organizations | map(attribute='name') | list)"
@@ -494,6 +526,7 @@
 
     - name: Assert both certificates come from the role-generated CA
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_test_proxy_cert.issuer.CN == _katello_test_server_cert.issuer.CN
           - _katello_test_proxy_cert.issuer.CN is search('^Katello CA ')

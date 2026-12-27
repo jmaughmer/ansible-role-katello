@@ -46,6 +46,7 @@
   loop_control:
     label: "{{ item.name }}"
   no_log: true
+  diff: false
 
 # Later loops use this copy, so the bind password is not in their results.
 - name: Copy the LDAP auth source list without bind passwords
@@ -55,6 +56,7 @@
          | map('rejectattr', 'key', 'equalto', 'account_password')
          | map('items2dict') | list }}
   no_log: true
+  diff: false
 
 - name: Look up existing LDAP auth sources
   ansible.builtin.uri:
@@ -114,6 +116,7 @@
       loop_control:
         label: "{{ item.name }}"
       no_log: true
+      diff: false
 
     # Sparse deletion uses the collection-independent API: the collection's
     # create argument spec may require server_type/host/base_dn even for
@@ -132,6 +135,7 @@
       failed_when: (_katello_ldap_delete.status | default(404)) not in [200, 202, 204, 404]
       changed_when: (_katello_ldap_delete.status | default(404)) != 404
       no_log: true
+      diff: false
       loop: "{{ _katello_ldap_sources | selectattr('state', 'equalto', 'absent') | list }}"
       loop_control:
         label: "{{ item.name }}"

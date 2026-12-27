@@ -52,6 +52,7 @@
         mode: "0600"
       register: _katello_proxy_key_written
       no_log: true
+      diff: false
 
     - name: Write the CA bundle
       ansible.builtin.copy:
@@ -73,6 +74,7 @@
 
     - name: Assert the Katello server has a role-generated CA
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_proxy_ca_key.stat.exists
         fail_msg: >-
@@ -99,6 +101,8 @@
         group: root
         mode: "0600"
       register: _katello_proxy_key_written
+      no_log: true
+      diff: false
 
     - name: Generate the proxy signing request
       community.crypto.openssl_csr:
@@ -255,6 +259,8 @@
          + (['--certs-update-server'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
+  no_log: true
+  diff: false
   when:
     - katello_install_method == 'installer'
     - not ansible_check_mode
@@ -268,6 +274,8 @@
          + (['--certificate-renew'] if _katello_proxy_bundle_exists else []) }}
   delegate_to: "{{ katello_proxy_server }}"
   changed_when: true
+  no_log: true
+  diff: false
   when:
     - katello_install_method == 'foremanctl'
     - not ansible_check_mode
@@ -344,6 +352,7 @@
     mode: "0600"
   register: _katello_proxy_bundle_b64
   no_log: true
+  diff: false
   when: _katello_proxy_bundle.content is defined
 
 - name: Check for the decoded bundle on the proxy
@@ -397,6 +406,7 @@
     fail_msg: >-
       The Katello server installer answers file is missing, so the proxy OAuth
       credentials cannot be read. Run the server installer first.
+    quiet: true
   no_log: true
   when:
     - katello_install_method == 'installer'

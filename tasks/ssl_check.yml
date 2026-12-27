@@ -24,6 +24,7 @@
 
 - name: Assert the certificate meets the requirements
   ansible.builtin.assert:
+    quiet: true
     that:
       - _katello_ssl_key_info.can_load_key | default(false)
       - _katello_ssl_key_info.public_key | default('') == _katello_ssl_cert_info.public_key

@@ -18,8 +18,9 @@
       {{ (_katello_foremanctl_params.content | b64decode | from_yaml)
          | combine({'server_aliases': _katello_foremanctl_kept_aliases}) | to_nice_yaml }}
     dest: "{{ _katello_foremanctl_params_file }}"
-    mode: preserve
+    mode: "0600"
   no_log: true
+  diff: false
   when:
     - katello_install_method == 'foremanctl'
     - _katello_install_needed | bool
@@ -36,6 +37,7 @@
   # The argv contains the initial admin or OAuth secret, regardless of the
   # legacy katello_no_log setting.
   no_log: true
+  diff: false
   changed_when: true
   when: _katello_install_needed | bool
 

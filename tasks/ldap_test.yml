@@ -20,6 +20,7 @@
 
     - name: Assert the LDAP lookup returned the requested source
       ansible.builtin.assert:
+        quiet: true
         that:
           - _katello_ldap_lookup.json.results | default([])
             | selectattr('name', 'equalto', item.name) | list | length > 0

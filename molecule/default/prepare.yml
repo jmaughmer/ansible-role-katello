@@ -84,6 +84,7 @@
   tasks:
     - name: Assert the EL package-manager preparation path
       ansible.builtin.assert:
+        quiet: true
         that:
           - ansible_facts.pkg_mgr == 'dnf'
         fail_msg: >-

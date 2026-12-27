@@ -38,6 +38,7 @@
 
         - name: Assert the smart proxy lookup returned a result
           ansible.builtin.assert:
+            quiet: true
             that:
               - _katello_proxy_lookup.json.results | default([]) | length > 0
             fail_msg: >-

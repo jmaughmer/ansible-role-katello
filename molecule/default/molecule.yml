@@ -93,6 +93,9 @@ provisioner:
         # the system FQDN all agree, which the pre-flight checks enforce.
         katello_hostname: katello.example.test
         katello_ssl_mode: selfsigned
+        # Include the address used for direct IP-based HTTPS verification.
+        katello_ssl_extra_sans:
+          - "IP:{{ ansible_facts.default_ipv4.address }}"
       katello_proxy:
         katello_hostname: proxy.example.test
         katello_deployment: proxy
